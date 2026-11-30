@@ -1,0 +1,171 @@
+/* ============================================================
+   发现页 · 推荐板块（discover-recommend.css）
+   每日推荐横幅 / 新歌速递 / 猜你喜欢 / 曲风推荐。
+   封面统一走 .discover-cover：无图时由 Workspace 的兜底换成占位图。
+   ============================================================ */
+
+.discover-recommend { padding-bottom: 24px; }
+.discover-recommend[hidden] { display: none; }
+.discover-status { margin: 0 0 4px; min-height: 1.2em; color: var(--color-text-32); font-size: .62rem; letter-spacing: .06em; }
+.discover-empty {
+  margin: 12px 0 0; padding: 18px;
+  border: 1.5px dashed var(--color-surface-24, var(--color-surface-21));
+  border-radius: 12px; color: var(--color-text-32);
+  font-size: .66rem; letter-spacing: .08em; text-align: center;
+}
+
+/* 每日推荐横幅 */
+.discover-daily {
+  margin-top: 18px; position: relative; overflow: hidden;
+  border: 1px solid var(--color-surface-24, var(--color-surface-21));
+  border-radius: 18px; background: var(--color-surface-02, var(--color-surface-21));
+  padding: clamp(18px, 2.6vw, 34px);
+  display: flex; align-items: center; gap: clamp(16px, 3vw, 44px);
+  box-shadow: 0 10px 26px rgba(75, 60, 40, .08);
+}
+.discover-daily::before {
+  content: ""; position: absolute; right: -60px; top: -80px; width: 320px; height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, rgba(217, 122, 43, .16), transparent 62%),
+              conic-gradient(from 40deg, rgba(217, 122, 43, .1), transparent 40%, rgba(120, 96, 48, .12) 70%, transparent);
+  animation: discover-daily-spin 34s linear infinite;
+}
+@keyframes discover-daily-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .discover-daily::before { animation: none; } }
+.discover-daily-date {
+  flex: none; width: clamp(92px, 9vw, 122px); aspect-ratio: 1; border-radius: 22px;
+  background: linear-gradient(150deg, var(--color-accent-09, #d9b8ab), var(--color-accent-10) 130%);
+  color: var(--color-paper-02, #fff7ea);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 14px 28px rgba(180, 80, 15, .26), inset 0 1px 0 rgba(255, 255, 255, .4);
+  position: relative; z-index: 1;
+}
+.discover-daily-date b { font-size: clamp(1.8rem, 3.2vw, 2.6rem); line-height: 1; letter-spacing: -.02em; }
+.discover-daily-date span { margin-top: 8px; font-size: .54rem; letter-spacing: .22em; opacity: .92; }
+.discover-daily-copy { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.discover-daily-copy > p:first-child { margin: 0; color: var(--color-accent-10); font-size: .54rem; letter-spacing: .32em; font-weight: 700; }
+.discover-daily-copy h3 { margin: 8px 0 0; font-size: clamp(1.1rem, 1.9vw, 1.55rem); font-weight: 790; letter-spacing: -.02em; }
+.discover-daily-copy > p:last-child { margin: 8px 0 0; color: var(--color-text-32); font-size: .68rem; line-height: 1.7; max-width: 560px; }
+.discover-daily-acts { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; gap: 10px; }
+.discover-daily-acts button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 18px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--color-surface-24, var(--color-surface-21));
+  background: var(--color-surface-02, var(--color-surface-21));
+  color: var(--color-ink); font-size: .72rem; letter-spacing: .06em;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.discover-daily-acts button:hover { transform: translateY(-1px); border-color: var(--color-ink); box-shadow: 0 8px 18px rgba(60, 42, 12, .14); }
+.discover-daily-acts button.is-primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper-01, #f6efdf); }
+
+/* 区块头 */
+.discover-section { margin-top: 30px; }
+.discover-section-head { display: flex; justify-content: space-between; align-items: baseline; }
+.discover-section-head h3 { margin: 0; font-size: 1rem; font-weight: 790; letter-spacing: -.01em; }
+.discover-section-head p { margin: 4px 0 0; font-size: .54rem; letter-spacing: .3em; color: var(--color-text-31); }
+
+/* 封面按钮：统一圆角与播放浮层 */
+.discover-cover {
+  position: relative; overflow: hidden;
+  border: 0; padding: 0; cursor: pointer; background: var(--color-surface-24, var(--color-surface-21));
+  border-radius: 10px;
+  display: block;
+}
+.discover-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.discover-cover .discover-cover-play {
+  position: absolute; right: 8px; bottom: 8px;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(33, 28, 18, .85); color: var(--color-paper-01, #f6efdf);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: translateY(6px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.discover-cover:hover .discover-cover-play { opacity: 1; transform: translateY(0); }
+.discover-cover-fresh-tag {
+  position: absolute; top: 8px; left: 8px;
+  background: var(--color-accent-10); color: var(--color-paper-02, #fff7ea);
+  font-size: .5rem; font-weight: 800; padding: 2px 7px; border-radius: 5px; letter-spacing: .14em;
+}
+
+/* 新歌速递 */
+.discover-fresh { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 14px; }
+.discover-fresh-card {
+  border: 1px solid var(--color-surface-24, var(--color-surface-21));
+  border-radius: 12px; background: var(--color-surface-02, var(--color-surface-21));
+  padding: 10px;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.discover-fresh-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(75, 60, 40, .14); }
+.discover-fresh-card .discover-cover { width: 100%; aspect-ratio: 1; }
+.discover-fresh-card h4 { margin: 9px 0 0; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discover-fresh-card .discover-who { margin: 3px 0 0; font-size: .6rem; color: var(--color-text-32); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discover-fresh-card .discover-why { margin: 3px 0 0; font-size: .54rem; color: var(--color-text-31); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discover-fresh-card .discover-enqueue {
+  margin-top: 8px; width: 100%; height: 28px;
+  border: 1px solid var(--color-surface-24, var(--color-surface-21)); border-radius: 7px;
+  background: transparent; color: var(--color-text-32);
+  font-size: .6rem; letter-spacing: .08em; cursor: pointer;
+}
+.discover-fresh-card .discover-enqueue:hover { border-color: var(--color-ink); color: var(--color-ink); }
+
+/* 猜你喜欢 */
+.discover-guess { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.discover-guess-row {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--color-surface-24, var(--color-surface-21));
+  border-radius: 12px; background: var(--color-surface-02, var(--color-surface-21));
+  padding: 10px 14px;
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+.discover-guess-row:hover { transform: translateX(3px); border-color: var(--color-accent-10); }
+.discover-cover.is-small { width: 46px; height: 46px; flex: none; }
+.discover-copy { min-width: 0; flex: 1; }
+.discover-copy b { display: block; font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discover-copy small { display: block; margin-top: 3px; font-size: .58rem; color: var(--color-text-31); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discover-reason {
+  flex: none; max-width: 220px; font-size: .56rem; color: var(--color-text-32);
+  border: 1px dashed var(--color-surface-24, var(--color-surface-21));
+  border-radius: 999px; padding: 4px 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.discover-reason i { font-style: normal; color: var(--color-accent-10); }
+.discover-row-acts { flex: none; display: flex; gap: 6px; }
+.discover-row-acts button {
+  width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--color-surface-24, var(--color-surface-21));
+  background: transparent; color: var(--color-text-32);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.discover-row-acts button:hover { border-color: var(--color-ink); color: var(--color-ink); }
+.discover-row-acts button.is-solid { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper-01, #f6efdf); }
+
+/* 曲风推荐 */
+.discover-genre-lead { margin: 14px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .66rem; color: var(--color-text-32); }
+.discover-chip { padding: 5px 14px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .08em; background: var(--color-ink); color: var(--color-paper-01, #f6efdf); }
+.discover-genre-cols { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.discover-genre-col {
+  border: 1px solid var(--color-surface-24, var(--color-surface-21));
+  border-radius: 14px; background: var(--color-surface-02, var(--color-surface-21));
+  padding: 16px 18px 8px;
+}
+.discover-genre-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px dashed var(--color-surface-24, var(--color-surface-21)); }
+.discover-genre-head b { font-size: .82rem; letter-spacing: .1em; }
+.discover-genre-head span { font-size: .56rem; color: var(--color-text-31); letter-spacing: .14em; }
+.discover-genre-col ul { list-style: none; margin: 0; padding: 0; }
+.discover-genre-col li {
+  display: flex; align-items: center; gap: 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--color-surface-24, var(--color-surface-21));
+  cursor: pointer; transition: transform 160ms ease;
+}
+.discover-genre-col li:last-child { border-bottom: 0; }
+.discover-genre-col li:hover { transform: translateX(4px); }
+.discover-idx { flex: none; font-size: .58rem; font-weight: 800; color: var(--color-text-31); font-variant-numeric: tabular-nums; }
+.discover-cover.is-tiny { width: 38px; height: 38px; flex: none; border-radius: 7px; }
+.discover-genre-col .discover-copy b { font-size: .72rem; }
+.discover-dur { flex: none; font-size: .56rem; color: var(--color-text-31); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  .discover-guess, .discover-genre-cols { grid-template-columns: 1fr; }
+  .discover-daily { flex-wrap: wrap; }
+  .discover-reason { display: none; }
+}

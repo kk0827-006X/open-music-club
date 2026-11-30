@@ -24,6 +24,7 @@ const { createLocalMusicConfig } = require('./config/localMusic')
 const { createLocalMusicRouter } = require('./routes/localMusic.routes')
 const { createPersonalLibraryRouter } = require('./routes/personalLibrary.routes')
 const { createBlindBoxRouter } = require('./routes/blindBox.routes')
+const { createDiscoverRouter } = require('./routes/discover.routes')
 const { createDanmakuRouter } = require('./routes/danmaku.routes')
 const { createUserProfileRouter } = require('./routes/userProfile.routes')
 const { createFootprintRouter } = require('./routes/footprint.routes')
@@ -167,6 +168,7 @@ function createApp({
     createUserProfileRouter(database),
     createPersonalLibraryRouter({ database, neteaseService }),
     createBlindBoxRouter({ database, neteaseService }),
+    createDiscoverRouter({ database, neteaseService }),
     createDanmakuRouter({ database, mediaDirectory: localMusicConfig.danmakuDirectory }),
   )
   if (rateLimiters) {

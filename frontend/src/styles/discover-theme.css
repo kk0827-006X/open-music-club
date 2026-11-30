@@ -1,0 +1,101 @@
+/* ============================================================
+   发现页 · 主题层（discover-theme.css）
+   页面壳 / 标题 / 顶部三大切换 tab / 盲盒嵌入容器 / 歌手占位。
+   发现页与盲盒同层：覆盖三维档案区，但不重新挂载播放器和队列。
+   推荐板块样式 → discover-recommend.css。
+   ============================================================ */
+
+/* 页面壳：与盲盒同一套纸面底色与进出场 */
+.discover-page {
+  position: absolute; inset: 0; z-index: 25;
+  display: flex; flex-direction: column;
+  padding: 85px 4% 30px;
+  background: radial-gradient(ellipse at 36% 34%, var(--color-surface-21) 0%, var(--color-surface-22) 68%, var(--color-surface-23) 100%);
+  opacity: 0; transform: translateY(12px);
+  transition: opacity 260ms ease, transform 260ms ease;
+  overflow-y: auto;
+}
+.discover-page[hidden] { display: none; }
+.album-archive[data-view="discover"] .discover-page { opacity: 1; transform: translateY(0); }
+.archive-nav button[data-nav="discover"] { cursor: pointer; }
+
+/* 品牌与三维档案区的隐藏规则与盲盒共用（选择器合并写在 blind-box-theme.css） */
+
+/* 标题区 */
+.discover-heading { flex: none; }
+.discover-heading > p { margin: 0; color: var(--color-text-31); font-size: .55rem; letter-spacing: .38em; }
+.discover-heading h2 { margin: 5px 0 0; font-size: clamp(2rem, 3vw, 2.9rem); font-weight: 790; letter-spacing: -.045em; line-height: 1; }
+.discover-heading h2 span { color: var(--color-accent-10); font-weight: 300; }
+.discover-heading > small { display: block; margin-top: 6px; color: var(--color-text-32); font-size: .64rem; letter-spacing: .06em; }
+
+/* 顶部三大切换：推荐 / 音乐盲盒 / 歌手 */
+.discover-tabs {
+  flex: none; display: flex; align-items: flex-end; gap: 6px;
+  margin-top: 18px; border-bottom: 1px solid var(--color-surface-24, var(--color-surface-21));
+}
+.discover-tabs button {
+  position: relative; top: 1px;
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid transparent; border-bottom: 0;
+  background: transparent; color: var(--color-text-32);
+  font-size: .84rem; letter-spacing: .06em;
+  padding: 10px 20px; border-radius: 10px 10px 0 0;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.discover-tabs button i { font-style: normal; font-size: .5rem; letter-spacing: .24em; opacity: .72; }
+.discover-tabs button:hover { color: var(--color-ink); }
+.discover-tabs button.is-active {
+  color: var(--color-ink); font-weight: 760;
+  background: var(--color-surface-02, var(--color-surface-21));
+  border-color: var(--color-surface-24, var(--color-surface-21));
+}
+.discover-tabs button.is-active::after {
+  content: ""; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 2px;
+  background: var(--color-accent-10);
+}
+.discover-tabs-meta {
+  align-self: center; margin-left: auto;
+  color: var(--color-text-31); font-size: .56rem; letter-spacing: .22em;
+}
+
+/* 内容区：每个 tab 一个面板；盲盒面板保持整页网格布局 */
+.discover-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.discover-tab-panel { flex: 1; min-height: 0; }
+.discover-tab-panel[hidden] { display: none; }
+
+/* 盲盒嵌入：盲盒页自带 position:absolute; inset:0 的整页网格，
+   在发现页里改为占满 tab 面板的静态块，顶部留白收紧（品牌区已由发现页提供）。 */
+.discover-tab-panel.is-box { position: relative; display: block; }
+.discover-tab-panel.is-box .blind-box-page {
+  position: static; inset: auto; z-index: auto;
+  padding: 8px 0 16px;
+  opacity: 1; transform: none;
+  background: none;
+}
+
+/* 歌手占位 */
+.discover-artist-hold {
+  margin-top: 22px; min-height: 320px;
+  border: 1.5px dashed var(--color-surface-24, var(--color-surface-21));
+  border-radius: 16px; background: var(--color-surface-02, var(--color-surface-21));
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; text-align: center; padding: 24px;
+}
+.discover-artist-hold .discover-artist-big { margin: 0; font-size: 1rem; font-weight: 790; letter-spacing: .2em; color: var(--color-text-32); }
+.discover-artist-hold > p:last-child { margin: 0; max-width: 460px; color: var(--color-text-32); font-size: .66rem; letter-spacing: .08em; line-height: 1.8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .discover-page { transition: none; }
+}
+
+@media (max-width: 1080px) {
+  .discover-page { padding: 78px 4% 24px; }
+  .discover-heading > small { display: none; }
+}
+
+@media (max-width: 720px) {
+  .discover-page { padding: 74px 16px 20px; }
+  .discover-tabs button { padding: 9px 14px; }
+  .discover-tabs button i { display: none; }
+}

@@ -17,16 +17,27 @@
   transition: opacity 260ms ease, transform 260ms ease;
 }
 .blind-box-page[hidden] { display: none; }
-.album-archive[data-view="blindbox"] .blind-box-page { opacity: 1; transform: translateY(0); }
-.album-archive[data-view="blindbox"] .archive-brand { top: 19px; }
-.album-archive[data-view="blindbox"] .archive-brand h1 { font-size: 1.05rem; letter-spacing: -.02em; }
-.album-archive[data-view="blindbox"] .archive-brand > p { margin-top: 2px; font-size: .43rem; }
-.album-archive[data-view="blindbox"] .archive-brand > small { display: none; }
+/* 盲盒现在整体嵌在发现页里：data-view="discover" 时页面壳同样展开。 */
+.album-archive[data-view="blindbox"] .blind-box-page,
+.album-archive[data-view="discover"] .blind-box-page { opacity: 1; transform: translateY(0); }
+.album-archive[data-view="blindbox"] .archive-brand,
+.album-archive[data-view="discover"] .archive-brand { top: 19px; }
+.album-archive[data-view="blindbox"] .archive-brand h1,
+.album-archive[data-view="discover"] .archive-brand h1 { font-size: 1.05rem; letter-spacing: -.02em; }
+.album-archive[data-view="blindbox"] .archive-brand > p,
+.album-archive[data-view="discover"] .archive-brand > p { margin-top: 2px; font-size: .43rem; }
+.album-archive[data-view="blindbox"] .archive-brand > small,
+.album-archive[data-view="discover"] .archive-brand > small { display: none; }
 .album-archive[data-view="blindbox"] .album-wave-stage,
 .album-archive[data-view="blindbox"] .archive-selection-copy,
 .album-archive[data-view="blindbox"] .archive-callout,
-.album-archive[data-view="blindbox"] .archive-switcher { opacity: 0; pointer-events: none; }
-.archive-nav button[data-nav="blindbox"] { cursor: pointer; }
+.album-archive[data-view="blindbox"] .archive-switcher,
+.album-archive[data-view="discover"] .album-wave-stage,
+.album-archive[data-view="discover"] .archive-selection-copy,
+.album-archive[data-view="discover"] .archive-callout,
+.album-archive[data-view="discover"] .archive-switcher { opacity: 0; pointer-events: none; }
+/* 导航入口已从「盲盒」换成「发现」（Workspace tabs）。 */
+.archive-nav button[data-nav="discover"] { cursor: pointer; }
 
 /* 标题区 */
 .blind-box-heading { grid-column: 1; grid-row: 1; }
