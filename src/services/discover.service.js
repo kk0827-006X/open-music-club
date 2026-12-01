@@ -1,9 +1,16 @@
-// 发现页推荐业务：新歌速递、猜你喜欢（基于最近播放的相似歌曲）、曲风推荐。
+// 发现页推荐业务：新歌速递、猜你喜欢（基于最近播放的相似歌曲）、曲风推荐、歌手库。
 // 数据来自网易云公开接口；任何一路失败都降级到下一路，最终返回空列表而非报错，
 // 保证推荐板块永远能渲染出可读的空态。
 const { STYLES, styleOfGenre } = require('./blindBox.service')
 
 const STYLE_BY_KEY = new Map(STYLES.filter((style) => style.key !== 'other').map((style) => [style.key, style]))
+
+// 歌手分类：网易云 artist/list 用数字编码，接口对外用可读的英文 key。
+const ARTIST_AREAS = Object.freeze({ all: -1, cn: 7, us: 96, jp: 8, kr: 16 })
+const ARTIST_TYPES = Object.freeze({ all: -1, male: 1, female: 2, band: 3 })
+const ARTIST_AREA_LABEL = Object.freeze({ all: '', cn: '华语', us: '欧美', jp: '日本', kr: '韩国' })
+const ARTIST_TYPE_LABEL = Object.freeze({ all: '', male: '男歌手', female: '女歌手', band: '组合' })
+const ARTIST_LETTER = /^[a-z]$/i
 
 class DiscoverError extends Error {
   constructor(message, status = 400) {
@@ -23,6 +30,11 @@ function safeCover(value) {
   } catch {
     return null
   }
+}
+
+// 数量参数收口：非正整数或超上限时回落到默认值，避免把异常 limit 转给上游。
+function filterLimit(value, fallback, maximum) {
+  return Number.isSafeInteger(value) && value > 0 ? Math.min(value, maximum) : fallback
 }
 
 function artistNames(value) {
@@ -76,6 +88,27 @@ function uniqSongs(songs) {
     seen.add(key)
     return true
   })
+}
+
+// 歌手归一化：不同接口给的字段不完全一致（picUrl / img1v1Url / coverUrl），
+// 头像同样走封面白名单，缺失时前端用「首字母 + 渐变」占位。
+function neteaseArtist(raw, meta = {}) {
+  if (!raw || !Number.isSafeInteger(raw.id) || typeof raw.name !== 'string' || !raw.name.trim()) return null
+  const alias = Array.isArray(raw.alias)
+    ? raw.alias.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim())
+    : []
+  return {
+    id: String(raw.id),
+    name: raw.name.trim(),
+    coverUrl: safeCover(raw.picUrl || raw.img1v1Url || raw.coverUrl),
+    alias: alias.slice(0, 2),
+    region: meta.region || '',
+    kind: meta.kind || '',
+    musicSize: Number.isSafeInteger(raw.musicSize) ? Math.max(0, raw.musicSize) : 0,
+    albumSize: Number.isSafeInteger(raw.albumSize) ? Math.max(0, raw.albumSize) : 0,
+    fansCount: Number.isSafeInteger(raw.fansCount) ? Math.max(0, raw.fansCount) : 0,
+    briefDesc: typeof raw.briefDesc === 'string' ? raw.briefDesc.trim() : '',
+  }
 }
 
 async function callModule(neteaseService, moduleName, parameters) {
@@ -171,12 +204,135 @@ function createDiscoverService({ database, neteaseService }) {
     return results
   }
 
-  return { newSongs, guess, genres }
+  // 歌手分类参数：非法值一律回落到「全部」，不因为前端传错就整页报错。
+  function normalizeArtistFilter(value, table, fallback = 'all') {
+    return typeof value === 'string' && Object.prototype.hasOwnProperty.call(table, value) ? value : fallback
+  }
+
+  // 热门歌手：只在没有筛选条件时展示，失败就整块消失，不影响列表。
+  async function popularArtists(limit = 8) {
+    const size = filterLimit(limit, 8, 20)
+    try {
+      const body = await callModule(neteaseService, 'topArtists', { limit: size })
+      const items = Array.isArray(body?.artists) ? body.artists : []
+      const list = items.map((item) => neteaseArtist(item, {})).filter(Boolean).slice(0, size)
+      return { artists: list }
+    } catch {
+      return { artists: [] }
+    }
+  }
+
+  async function artists(options = {}) {
+    const area = normalizeArtistFilter(options.area, ARTIST_AREAS)
+    const type = normalizeArtistFilter(options.type, ARTIST_TYPES)
+    const initial = ARTIST_LETTER.test(String(options.initial ?? '')) ? String(options.initial).toUpperCase() : ''
+    const limit = filterLimit(options.limit, 24, 60)
+    const offset = Number.isSafeInteger(options.offset) && options.offset > 0 ? options.offset : 0
+    const keyword = typeof options.keyword === 'string' ? options.keyword.trim().slice(0, 40) : ''
+    const meta = { region: ARTIST_AREA_LABEL[area], kind: ARTIST_TYPE_LABEL[type] }
+
+    // 搜索走歌手搜索接口（type=100），比本地过滤已加载列表更准。
+    if (keyword) {
+      try {
+        const body = await callModule(neteaseService, 'search', { keywords: keyword, type: 100, limit })
+        const items = Array.isArray(body?.result?.artists) ? body.result.artists : []
+        const list = items.map((item) => neteaseArtist(item, meta)).filter(Boolean)
+        return { artists: list, total: list.length, more: false, degraded: false }
+      } catch {
+        return { artists: [], total: 0, more: false, degraded: true }
+      }
+    }
+
+    // 主路：歌手分类列表，支持地区 / 类别 / 首字母三向筛选和分页。
+    try {
+      const parameters = {
+        area: ARTIST_AREAS[area],
+        type: ARTIST_TYPES[type],
+        limit,
+        offset,
+        total: true,
+      }
+      if (initial) parameters.initial = initial
+      const body = await callModule(neteaseService, 'artistList', parameters)
+      const items = Array.isArray(body?.artists) ? body.artists : []
+      const list = items.map((item) => neteaseArtist(item, meta)).filter(Boolean)
+      // 空列表是合法结果（该首字母下确实没有歌手），不做降级，避免返回不相关的人。
+      return {
+        artists: list,
+        total: Number.isSafeInteger(body?.total) ? body.total : list.length,
+        more: Boolean(body?.more),
+        degraded: false,
+      }
+    } catch { /* 降级到热门歌手 */ }
+
+    // 降级：热门歌手做本地过滤（首字母按名字前缀匹配，中西文都适用），并标记分类失效。
+    try {
+      const body = await callModule(neteaseService, 'topArtists', { limit: 100 })
+      const items = Array.isArray(body?.artists) ? body.artists : []
+      const pool = items
+        .map((item) => neteaseArtist(item, { region: '', kind: '' }))
+        .filter(Boolean)
+        .filter((artist) => !initial || artist.name.toUpperCase().startsWith(initial))
+      return { artists: pool.slice(offset, offset + limit), total: pool.length, more: false, degraded: true }
+    } catch {
+      return { artists: [], total: 0, more: false, degraded: true }
+    }
+  }
+
+  async function artistDetail(id) {
+    if (!/^[1-9]\d*$/.test(String(id))) throw new DiscoverError('歌手 id 无效')
+    const artistId = String(id)
+    const [songsSettled, similarSettled, profileSettled] = await Promise.allSettled([
+      callModule(neteaseService, 'artistSongs', { id: artistId, limit: 5, order: 'hot' }),
+      callModule(neteaseService, 'simiArtist', { id: artistId }),
+      callModule(neteaseService, 'artistDetail', { id: artistId }),
+    ])
+
+    const rawSongs = songsSettled.status === 'fulfilled' && Array.isArray(songsSettled.value?.songs)
+      ? songsSettled.value.songs : []
+    const songs = rawSongs
+      .map((song) => neteaseSong(song, null, '这位歌手的热门单曲'))
+      .filter(Boolean)
+      .slice(0, 5)
+
+    // 歌手资料优先用资料接口；挂了就从歌曲的 ar[0] 兜底，保证详情页至少有名字和头像。
+    let artist = profileSettled.status === 'fulfilled'
+      ? neteaseArtist(profileSettled.value?.data ?? profileSettled.value, {})
+      : null
+    if (!artist) {
+      const head = rawSongs
+        .map((song) => (Array.isArray(song?.ar) ? song.ar[0] : null))
+        .find((item) => item && String(item.id) === artistId)
+      if (head) artist = neteaseArtist(head, {})
+    }
+    if (!artist && songs.length) {
+      artist = {
+        id: artistId, name: songs[0].artist.split('、')[0] || '未知歌手',
+        coverUrl: null, alias: [], region: '', kind: '',
+        musicSize: 0, albumSize: 0, fansCount: 0, briefDesc: '',
+      }
+    }
+
+    const rawSimilar = similarSettled.status === 'fulfilled' && Array.isArray(similarSettled.value?.artists)
+      ? similarSettled.value.artists : []
+    const similar = rawSimilar
+      .map((item) => neteaseArtist(item, {}))
+      .filter(Boolean)
+      .filter((item) => item.id !== artistId)
+      .slice(0, 6)
+
+    return { artist, songs, similar }
+  }
+
+  return { newSongs, guess, genres, artists, popularArtists, artistDetail }
 }
 
 module.exports = {
+  ARTIST_AREAS,
+  ARTIST_TYPES,
   DiscoverError,
   createDiscoverService,
+  neteaseArtist,
   neteaseSong,
   styleOfGenre,
 }

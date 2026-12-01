@@ -21,23 +21,23 @@
   border-radius: 18px; background: var(--color-surface-02, var(--color-surface-21));
   padding: clamp(18px, 2.6vw, 34px);
   display: flex; align-items: center; gap: clamp(16px, 3vw, 44px);
-  box-shadow: 0 10px 26px rgba(75, 60, 40, .08);
+  box-shadow: 0 10px 26px var(--color-surface-25);
 }
 .discover-daily::before {
   content: ""; position: absolute; right: -60px; top: -80px; width: 320px; height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, rgba(217, 122, 43, .16), transparent 62%),
-              conic-gradient(from 40deg, rgba(217, 122, 43, .1), transparent 40%, rgba(120, 96, 48, .12) 70%, transparent);
+  background: radial-gradient(circle at 40% 40%, color-mix(in srgb, var(--color-accent-10) 16%, transparent), transparent 62%),
+              conic-gradient(from 40deg, color-mix(in srgb, var(--color-accent-10) 10%, transparent), transparent 40%, color-mix(in srgb, var(--color-accent-03) 12%, transparent) 70%, transparent);
   animation: discover-daily-spin 34s linear infinite;
 }
 @keyframes discover-daily-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .discover-daily::before { animation: none; } }
 .discover-daily-date {
   flex: none; width: clamp(92px, 9vw, 122px); aspect-ratio: 1; border-radius: 22px;
-  background: linear-gradient(150deg, var(--color-accent-09, #d9b8ab), var(--color-accent-10) 130%);
-  color: var(--color-paper-02, #fff7ea);
+  background: linear-gradient(150deg, var(--color-accent-09), var(--color-accent-10) 130%);
+  color: var(--on-action);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  box-shadow: 0 14px 28px rgba(180, 80, 15, .26), inset 0 1px 0 rgba(255, 255, 255, .4);
+  box-shadow: 0 14px 28px var(--color-surface-25), inset 0 1px 0 color-mix(in srgb, var(--on-action) 40%, transparent);
   position: relative; z-index: 1;
 }
 .discover-daily-date b { font-size: clamp(1.8rem, 3.2vw, 2.6rem); line-height: 1; letter-spacing: -.02em; }
@@ -52,11 +52,11 @@
   height: 40px; padding: 0 18px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--color-surface-24, var(--color-surface-21));
   background: var(--color-surface-02, var(--color-surface-21));
-  color: var(--color-ink); font-size: .72rem; letter-spacing: .06em;
+  color: var(--ink); font-size: .72rem; letter-spacing: .06em;
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
-.discover-daily-acts button:hover { transform: translateY(-1px); border-color: var(--color-ink); box-shadow: 0 8px 18px rgba(60, 42, 12, .14); }
-.discover-daily-acts button.is-primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper-01, #f6efdf); }
+.discover-daily-acts button:hover { transform: translateY(-1px); border-color: var(--ink); box-shadow: 0 8px 18px var(--color-surface-25); }
+.discover-daily-acts button.is-primary { background: var(--ink); border-color: var(--ink); color: var(--on-action); }
 
 /* 区块头 */
 .discover-section { margin-top: 30px; }
@@ -75,7 +75,7 @@
 .discover-cover .discover-cover-play {
   position: absolute; right: 8px; bottom: 8px;
   width: 30px; height: 30px; border-radius: 50%;
-  background: rgba(33, 28, 18, .85); color: var(--color-paper-01, #f6efdf);
+  background: var(--backdrop); color: var(--on-action);
   display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: translateY(6px);
   transition: opacity 160ms ease, transform 160ms ease;
@@ -83,7 +83,7 @@
 .discover-cover:hover .discover-cover-play { opacity: 1; transform: translateY(0); }
 .discover-cover-fresh-tag {
   position: absolute; top: 8px; left: 8px;
-  background: var(--color-accent-10); color: var(--color-paper-02, #fff7ea);
+  background: var(--color-accent-10); color: var(--on-action);
   font-size: .5rem; font-weight: 800; padding: 2px 7px; border-radius: 5px; letter-spacing: .14em;
 }
 
@@ -95,7 +95,7 @@
   padding: 10px;
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
-.discover-fresh-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(75, 60, 40, .14); }
+.discover-fresh-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px var(--color-surface-25); }
 .discover-fresh-card .discover-cover { width: 100%; aspect-ratio: 1; }
 .discover-fresh-card h4 { margin: 9px 0 0; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .discover-fresh-card .discover-who { margin: 3px 0 0; font-size: .6rem; color: var(--color-text-32); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -106,7 +106,7 @@
   background: transparent; color: var(--color-text-32);
   font-size: .6rem; letter-spacing: .08em; cursor: pointer;
 }
-.discover-fresh-card .discover-enqueue:hover { border-color: var(--color-ink); color: var(--color-ink); }
+.discover-fresh-card .discover-enqueue:hover { border-color: var(--ink); color: var(--ink); }
 
 /* 猜你喜欢 */
 .discover-guess { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
@@ -136,12 +136,12 @@
   background: transparent; color: var(--color-text-32);
   display: inline-flex; align-items: center; justify-content: center;
 }
-.discover-row-acts button:hover { border-color: var(--color-ink); color: var(--color-ink); }
-.discover-row-acts button.is-solid { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper-01, #f6efdf); }
+.discover-row-acts button:hover { border-color: var(--ink); color: var(--ink); }
+.discover-row-acts button.is-solid { background: var(--ink); border-color: var(--ink); color: var(--on-action); }
 
 /* 曲风推荐 */
 .discover-genre-lead { margin: 14px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .66rem; color: var(--color-text-32); }
-.discover-chip { padding: 5px 14px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .08em; background: var(--color-ink); color: var(--color-paper-01, #f6efdf); }
+.discover-chip { padding: 5px 14px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .08em; background: var(--ink); color: var(--on-action); }
 .discover-genre-cols { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .discover-genre-col {
   border: 1px solid var(--color-surface-24, var(--color-surface-21));
