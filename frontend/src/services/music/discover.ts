@@ -19,36 +19,6 @@ export type DiscoverSong = {
 
 export type DiscoverGenre = { key: string; label: string; songs: DiscoverSong[] }
 
-// 歌手库：地区 / 类别用英文 key（与后端筛选参数一致），首字母用 A-Z。
-export type ArtistArea = 'all' | 'cn' | 'us' | 'jp' | 'kr'
-export type ArtistKind = 'all' | 'male' | 'female' | 'band'
-
-export type DiscoverArtist = {
-  id: string
-  name: string
-  coverUrl: string | null
-  alias: string[]
-  region: string
-  kind: string
-  musicSize: number
-  albumSize: number
-  fansCount: number
-  briefDesc: string
-}
-
-export type ArtistList = {
-  artists: DiscoverArtist[]
-  total: number
-  more: boolean
-  degraded: boolean
-}
-
-export type ArtistDetail = {
-  artist: DiscoverArtist | null
-  songs: DiscoverSong[]
-  similar: DiscoverArtist[]
-}
-
 type Fetcher = (url: string, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'json'>>
 
 const ERRORS: Record<number, string> = {
@@ -112,40 +82,6 @@ function normalizeSong(raw: RawSong, index: number): DiscoverSong {
   }
 }
 
-type RawArtist = {
-  id?: string | number
-  name?: string
-  coverUrl?: string | null
-  alias?: unknown
-  region?: string
-  kind?: string
-  musicSize?: number
-  albumSize?: number
-  fansCount?: number
-  briefDesc?: string
-}
-
-// 歌手字段收口：id 统一成字符串（详情路由按字符串比较），数量字段非负整数。
-function normalizeArtist(raw: RawArtist): DiscoverArtist | null {
-  if (!raw || typeof raw !== 'object') return null
-  const id = String(raw.id ?? '')
-  const name = String(raw.name ?? '').trim()
-  if (!/^[1-9]\d*$/.test(id) || !name) return null
-  const alias = Array.isArray(raw.alias) ? raw.alias.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())) : []
-  const count = (value: unknown) => (Number.isFinite(value) ? Math.max(0, Math.trunc(Number(value))) : 0)
-  return {
-    id, name,
-    coverUrl: typeof raw.coverUrl === 'string' ? raw.coverUrl : null,
-    alias: alias.slice(0, 2),
-    region: String(raw.region ?? ''),
-    kind: String(raw.kind ?? ''),
-    musicSize: count(raw.musicSize),
-    albumSize: count(raw.albumSize),
-    fansCount: count(raw.fansCount),
-    briefDesc: String(raw.briefDesc ?? ''),
-  }
-}
-
 export function createDiscoverClient(fetcher: Fetcher = globalThis.fetch.bind(globalThis)) {
   const request = async <T>(url: string): Promise<T> => {
     let response
@@ -171,49 +107,6 @@ export function createDiscoverClient(fetcher: Fetcher = globalThis.fetch.bind(gl
         key: String(genre.key ?? ''), label: String(genre.label ?? ''),
         songs: (Array.isArray(genre.songs) ? genre.songs : []).slice(0, limit).map(normalizeSong),
       }))
-    },
-    popularArtists: async (limit = 8): Promise<DiscoverArtist[]> => {
-      const payload = await request<{ artists?: RawArtist[] }>(`/api/me/discover/artists/popular?limit=${limit}`)
-      return (Array.isArray(payload.artists) ? payload.artists : [])
-        .map(normalizeArtist)
-        .filter((artist): artist is DiscoverArtist => artist !== null)
-        .slice(0, limit)
-    },
-    artists: async (options: { area?: ArtistArea; type?: ArtistKind; initial?: string; keyword?: string; limit?: number; offset?: number } = {}): Promise<ArtistList> => {
-      const query = new URLSearchParams({
-        area: options.area ?? 'all',
-        type: options.type ?? 'all',
-        initial: options.initial ?? 'all',
-        limit: String(options.limit ?? 24),
-        offset: String(options.offset ?? 0),
-      })
-      const keyword = options.keyword?.trim()
-      if (keyword) query.set('keyword', keyword)
-      const payload = await request<{ artists?: RawArtist[]; total?: number; more?: boolean; degraded?: boolean }>(
-        `/api/me/discover/artists?${query.toString()}`,
-      )
-      const artists = (Array.isArray(payload.artists) ? payload.artists : [])
-        .map(normalizeArtist)
-        .filter((artist): artist is DiscoverArtist => artist !== null)
-      return {
-        artists,
-        total: Number.isFinite(payload.total) ? Number(payload.total) : artists.length,
-        more: Boolean(payload.more),
-        degraded: Boolean(payload.degraded),
-      }
-    },
-    artist: async (id: string): Promise<ArtistDetail> => {
-      const payload = await request<{ artist?: RawArtist | null; songs?: RawSong[]; similar?: RawArtist[] }>(
-        `/api/me/discover/artist/${encodeURIComponent(id)}`,
-      )
-      return {
-        artist: payload.artist ? normalizeArtist(payload.artist) : null,
-        songs: (Array.isArray(payload.songs) ? payload.songs : []).slice(0, 5).map(normalizeSong),
-        similar: (Array.isArray(payload.similar) ? payload.similar : [])
-          .map(normalizeArtist)
-          .filter((artist): artist is DiscoverArtist => artist !== null)
-          .slice(0, 6),
-      }
     },
   }
 }

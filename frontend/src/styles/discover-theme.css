@@ -2,7 +2,7 @@
    发现页 · 主题层（discover-theme.css）
    页面壳 / 标题 / 顶部三大切换 tab / 盲盒嵌入容器。
    发现页与盲盒同层：覆盖三维档案区，但不重新挂载播放器和队列。
-   推荐板块样式 → discover-recommend.css；歌手库 → discover-artist.css。
+   推荐板块样式 → discover-recommend.css。
    ============================================================ */
 
 /* 页面壳：与盲盒同一套纸面底色与进出场 */
@@ -28,7 +28,7 @@
 .discover-heading h2 span { color: var(--color-accent-10); font-weight: 300; }
 .discover-heading > small { display: block; margin-top: 6px; color: var(--color-text-32); font-size: .64rem; letter-spacing: .06em; }
 
-/* 顶部三大切换：推荐 / 音乐盲盒 / 歌手 */
+/* 顶部两大切换：推荐 / 音乐盲盒 */
 .discover-tabs {
   flex: none; display: flex; align-items: flex-end; gap: 6px;
   margin-top: 18px; border-bottom: 1px solid var(--color-surface-24, var(--color-surface-21));
@@ -75,8 +75,6 @@
   opacity: 1; transform: none;
   background: none;
 }
-
-/* 歌手库的样式在 discover-artist.css（头部、筛选、歌手卡、详情浮层） */
 
 @media (prefers-reduced-motion: reduce) {
   .discover-page { transition: none; }

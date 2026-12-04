@@ -25,12 +25,7 @@ const DEFAULT_MODULES = Object.freeze({
   personalizedNewsong: optionalVendorModule('personalized_newsong'),
   topSong: optionalVendorModule('top_song'),
   simiSong: optionalVendorModule('simi_song'),
-  // 歌手页：热门歌手 / 歌手分类列表 / 歌手热门歌曲 / 相似歌手 / 歌手资料。
-  topArtists: optionalVendorModule('top_artists'),
-  artistList: optionalVendorModule('artist_list'),
   artistSongs: optionalVendorModule('artist_songs'),
-  simiArtist: optionalVendorModule('simi_artist'),
-  artistDetail: optionalVendorModule('artist_detail'),
 })
 
 function loadVendorRequestClient() {

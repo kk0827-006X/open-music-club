@@ -143,18 +143,15 @@ describe('推荐板块 React 渲染', () => {
 })
 
 describe('发现页壳与板块切换', () => {
-  it('顶部三大切换可用：推荐 / 盲盒嵌入 / 歌手占位', async () => {
+  it('顶部两大切换可用：推荐 / 盲盒嵌入', async () => {
     await withReactHarness(async (h) => {
       const DiscoverPage = (await import(frontendModule('features/discover/DiscoverPage.tsx'))).default
       await h.render(h.React.createElement(DiscoverPage, { active: true }))
       const page = h.require('[data-discover-page]')
       assert.equal(page.hidden, false)
-      for (const key of ['rec', 'box', 'artist']) assert.ok(h.require(`[data-discover-tab="${key}"]`), `缺少 tab ${key}`)
+      for (const key of ['rec', 'box']) assert.ok(h.require(`[data-discover-tab="${key}"]`), `缺少 tab ${key}`)
       // 默认落在推荐板块；默认 fetch 不可用属于预期，推荐板块仍要挂出来。
       assert.equal(h.require('[data-discover-panel="rec"]').hidden, false)
-      await h.click('[data-discover-tab="artist"]')
-      assert.equal(h.require('[data-discover-panel="artist"]').hidden, false)
-      assert.match(h.require('[data-discover-panel="artist"]').textContent, /歌手|ARTISTS/)
       await h.click('[data-discover-tab="box"]')
       assert.equal(h.require('[data-discover-panel="box"]').hidden, false)
       // 盲盒整页懒挂载：Suspense 解析后出现盲盒页面壳。

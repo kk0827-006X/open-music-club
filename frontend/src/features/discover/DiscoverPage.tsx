@@ -1,24 +1,21 @@
-// 发现页：一个页面装三个板块（推荐 / 音乐盲盒 / 歌手），顶部大 tab 切换。
-// 盲盒整页原样嵌入（保留抽取轨道与右侧榜单）；歌手库按地区/类别/首字母筛选。
+// 发现页：一个页面装两个板块（推荐 / 音乐盲盒），顶部大 tab 切换。
+// 盲盒整页原样嵌入（保留抽取轨道与右侧榜单）。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { usePageVisibility } from '../../shared/react/hooks.ts'
 import { RecommendView, type RecommendViewProps } from './RecommendView.tsx'
-import { ArtistView } from './ArtistView.tsx'
 
 const BlindBoxPage = lazy(() => import('../blind-box/BlindBoxPage.tsx'))
 
-type DiscoverTab = 'rec' | 'box' | 'artist'
+type DiscoverTab = 'rec' | 'box'
 
 const TABS: Array<[DiscoverTab, string, string]> = [
   ['rec', '推荐', 'RECOMMEND'],
   ['box', '音乐盲盒', 'BLIND BOX'],
-  ['artist', '歌手', 'ARTISTS'],
 ]
 
 const TAB_META: Record<DiscoverTab, string> = {
   rec: 'RECOMMEND · 每日更新',
   box: 'BLIND BOX · 封面轨道',
-  artist: 'ARTISTS · 歌手库',
 }
 
 export interface DiscoverPageProps {
@@ -55,7 +52,7 @@ export default function DiscoverPage({ active = true, play, enqueue, onNavigateU
       <header className="discover-heading">
         <p>DISCOVER / 好音乐在这里</p>
         <h2>DISCOVER <span>/</span> 发现</h2>
-        <small>新歌、猜你喜欢、曲风推荐都在「推荐」；不知道听什么就进「音乐盲盒」抽一箱，想认识唱歌的人就翻「歌手」名册。</small>
+        <small>新歌、猜你喜欢、曲风推荐都在「推荐」；不知道听什么就进「音乐盲盒」抽一箱。</small>
       </header>
 
       <nav className="discover-tabs" role="tablist" aria-label="发现页板块">
@@ -74,11 +71,6 @@ export default function DiscoverPage({ active = true, play, enqueue, onNavigateU
             <Suspense fallback={null}>
               <BlindBoxPage active={boxActive} play={play} enqueue={enqueue} onNavigateUpload={onNavigateUpload} />
             </Suspense>
-          )}
-        </div>
-        <div className="discover-tab-panel" data-discover-panel="artist" hidden={tab !== 'artist'} inert={tab !== 'artist'}>
-          {visited.has('artist') && (
-            <ArtistView active={active && tab === 'artist'} play={play} />
           )}
         </div>
       </div>
