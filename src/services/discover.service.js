@@ -78,6 +78,19 @@ function uniqSongs(songs) {
   })
 }
 
+// 局部洗牌后取前 count 个：每次刷新推荐都换一批，而不是固定返回上游第一页。
+function pickRandom(list, count) {
+  const pool = list.slice()
+  const size = Math.min(count, pool.length)
+  for (let index = 0; index < size; index += 1) {
+    const swap = index + Math.floor(Math.random() * (pool.length - index))
+    const current = pool[index]
+    pool[index] = pool[swap]
+    pool[swap] = current
+  }
+  return pool.slice(0, size)
+}
+
 async function callModule(neteaseService, moduleName, parameters) {
   return neteaseService.call(moduleName, parameters)
 }
@@ -98,16 +111,18 @@ function createDiscoverService({ database, neteaseService }) {
 
   async function newSongs(limit) {
     // 一路：推荐新音乐（编辑精选）；二路：新歌速递（按地区全量）。
+    // 都先多取候选再随机抽样，保证刷新页面换一批。
+    const poolSize = Math.min(30, Math.max(limit * 3, 12))
     try {
-      const body = await callModule(neteaseService, 'personalizedNewsong', { limit })
+      const body = await callModule(neteaseService, 'personalizedNewsong', { limit: poolSize })
       const items = Array.isArray(body?.data) ? body.data : []
       const songs = uniqSongs(items.map((item) => personalizedNewsongItem(item, '最近上架的新歌')))
-      if (songs.length) return songs.slice(0, limit)
+      if (songs.length) return pickRandom(songs, limit)
     } catch { /* 降级到 topSong */ }
     try {
       const body = await callModule(neteaseService, 'topSong', { type: 0 })
       const items = Array.isArray(body?.data) ? body.data : []
-      return uniqSongs(items.map((song) => neteaseSong(song, null, '最近上架的新歌'))).slice(0, limit)
+      return pickRandom(uniqSongs(items.map((song) => neteaseSong(song, null, '最近上架的新歌'))), limit)
     } catch {
       return []
     }
@@ -125,7 +140,8 @@ function createDiscoverService({ database, neteaseService }) {
           collected.push(...songs.map((song) => neteaseSong(song, null, `和你常听的《${seed.title}》很像`)))
         } catch { /* 单个种子失败不阻断 */ }
       }
-      const merged = uniqSongs(collected).slice(0, limit)
+      const merged = uniqSongs(collected)
+      if (merged.length) return pickRandom(merged, limit)
       if (merged.length) return merged
     }
     // 没有听歌记录或相似接口都失败：退回新歌池，理由换成口味说明。
@@ -146,15 +162,44 @@ function createDiscoverService({ database, neteaseService }) {
     return [...new Set(requested)].slice(0, 4)
   }
 
+  // 旧版搜索接口只给 album.picId、不带 picUrl；按 id 回查详情补封面。
+  async function fillCovers(songs) {
+    const missing = songs.filter((song) => !song.coverUrl).map((song) => song.sourceId)
+    if (!missing.length) return songs
+    for (let index = 0; index < missing.length; index += 50) {
+      const ids = missing.slice(index, index + 50)
+      let body
+      try {
+        body = await callModule(neteaseService, 'songDetail', { ids: ids.join(',') })
+      } catch {
+        return songs
+      }
+      const covers = new Map(
+        (Array.isArray(body?.songs) ? body.songs : []).map((song) => [
+          String(song.id),
+          safeCover(song?.al?.picUrl ?? song?.album?.picUrl),
+        ]),
+      )
+      for (const song of songs) {
+        if (!song.coverUrl) song.coverUrl = covers.get(song.sourceId) || null
+      }
+    }
+    return songs
+  }
+
   async function genreSongs(key, limit) {
     const style = STYLE_BY_KEY.get(key)
     if (!style || !style.keywords.length) return []
     try {
+      // 多取候选再随机抽样，并且随机挑一个风格关键词，刷新页面就能换一批。
+      const poolSize = Math.min(60, Math.max(limit * 5, 20))
+      const keyword = style.keywords[Math.floor(Math.random() * style.keywords.length)]
       const body = await callModule(neteaseService, 'search', {
-        keywords: style.keywords[0], type: 1, limit,
+        keywords: keyword, type: 1, limit: poolSize,
       })
       const items = Array.isArray(body?.result?.songs) ? body.result.songs : []
-      return uniqSongs(items.map((song) => neteaseSong(song, key, `因为你常听「${style.label}」`))).slice(0, limit)
+      const songs = uniqSongs(items.map((song) => neteaseSong(song, key, `因为你常听「${style.label}」`)))
+      return pickRandom(await fillCovers(songs), limit)
     } catch {
       return []
     }

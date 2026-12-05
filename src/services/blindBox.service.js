@@ -198,8 +198,50 @@ function createBlindBoxService({ database, neteaseService, random = Math.random,
     return [...locals.filter((track) => track.style === styleKey), ...cached]
   }
 
+  // 旧版搜索接口只返回 album.picId、不带 picUrl，封面需要按歌曲 id 回查详情补齐。
+  async function fillCovers(items) {
+    const missing = items
+      .filter((item) => !item.coverUrl && item.source !== 'local')
+      .map((item) => item.sourceId)
+    if (!missing.length || typeof neteaseService?.call !== 'function') return
+    for (let index = 0; index < missing.length; index += 50) {
+      const ids = missing.slice(index, index + 50)
+      let body
+      try {
+        body = await neteaseService.call('songDetail', { ids: ids.join(',') })
+      } catch {
+        return
+      }
+      const covers = new Map(
+        (Array.isArray(body?.songs) ? body.songs : []).map((song) => [
+          String(song.id),
+          safeCover(song?.al?.picUrl ?? song?.album?.picUrl),
+        ]),
+      )
+      for (const item of items) {
+        if (!item.coverUrl) item.coverUrl = covers.get(item.sourceId) || null
+      }
+    }
+  }
+
+  // 历史数据（及早期用旧搜索接口写入的缓存）封面为空，抽取前顺便补齐一次。
+  async function healCovers() {
+    const missing = repository.listMissingCoverSources(database)
+    if (!missing.length || typeof neteaseService?.call !== 'function') return
+    const items = missing.map((row) => ({
+      source: row.source,
+      sourceId: row.source_id,
+      coverUrl: null,
+    }))
+    await fillCovers(items)
+    for (const item of items) {
+      if (item.coverUrl) repository.updateCover(database, item)
+    }
+  }
+
   // 风格池不足或缓存过期时用风格关键词补充网易云候选；上游失败只影响候选数量，不阻断本地抽取。
   async function ensurePool(style) {
+    await healCovers()
     if (!style.keywords.length || typeof neteaseService?.call !== 'function') return 0
     const cached = repository.countCachedStyle(database, style.key)
     const fresh = now() - repository.latestCachedAt(database, style.key) < CACHE_TTL
@@ -224,7 +266,10 @@ function createBlindBoxService({ database, neteaseService, random = Math.random,
       }
       if (collected.length >= POOL_TARGET) break
     }
-    if (collected.length) repository.saveCachedTracks(database, collected)
+    if (collected.length) {
+      await fillCovers(collected)
+      repository.saveCachedTracks(database, collected)
+    }
     return repository.countCachedStyle(database, style.key)
   }
 

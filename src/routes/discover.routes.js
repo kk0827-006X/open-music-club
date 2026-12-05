@@ -10,6 +10,12 @@ function createDiscoverRouter({ database, neteaseService }) {
   const router = express.Router()
   const service = createDiscoverService({ database, neteaseService })
 
+  // 推荐每次刷新都要换一批，禁止浏览器/代理缓存。
+  router.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
+
   function parseLimit(value, fallback, maximum) {
     if (value === undefined) return fallback
     if (!isPositiveInteger(value) || Number(value) > maximum) return null

@@ -1,17 +1,38 @@
+@import './styles/footprint-detail.css';
+@import './styles/footprint-timeline.css';
+@import './styles/footprint-square.css';
+@import './styles/milestone.css';
+@import './styles/milestone-motion.css';
 @import './styles/tokens-global.css';
 @import './styles/login.css';
+@import './styles/code-slots.css';
+@import './styles/access-application.css';
+@import './styles/password.css';
 @import './styles/entry-authorized.css';
 @import './styles/archive-shell.css';
 @import './styles/player.css';
+@import './styles/ambient-album-background.css';
 @import './styles/music-library.css';
-@import './styles/search.css';
 @import './styles/upload.css';
 @import './styles/user.css';
+@import './styles/friends.css';
+@import './styles/avatar-studio.css';
 @import './styles/responsive.css';
 @import './styles/interaction.css';
 @import './styles/settings.css';
+@import './styles/netease-account.css';
 @import './styles/react-components.css';
 @import './styles/footprint.css';
+@import './styles/member-sidebar.css';
+@import './styles/application-activation.css';
+@import './styles/immersive-player.css';
+@import './styles/wake-slider.css';
+@import './styles/archive-entry.css';
+@import './styles/gooey-search.css';
+@import './styles/squish-switch.css';
+@import './styles/modal.css';
+
+/* 合并：盲盒 / 发现页 / 弹幕样式 */
 @import './styles/blind-box-theme.css';
 @import './styles/blind-box-stage.css';
 @import './styles/blind-box-cards.css';
@@ -19,4 +40,3 @@
 @import './styles/discover-theme.css';
 @import './styles/discover-recommend.css';
 @import './styles/danmaku.css';
-@import './styles/member-sidebar.css';

@@ -15,11 +15,12 @@ function readCss(file = path.join(root, 'style.css'), { originalOnly = false } =
   // 新业务样式独立验收，不混入原 2930 条声明的逐字视觉基线。
   if (originalOnly && ['styles/react-components.css', 'styles/footprint.css', 'styles/member-sidebar.css', 'styles/blind-box-theme.css', 'styles/blind-box-stage.css', 'styles/blind-box-cards.css', 'styles/blind-box-panel.css', 'styles/discover-theme.css', 'styles/discover-recommend.css', 'styles/danmaku.css'].some(name => file === path.join(root, name))) return ''
   const text = fs.readFileSync(file, 'utf8')
-  return text.replace(/@import\s+['"]([^'"]+)['"];\s*/g, (_, name) => readCss(path.resolve(path.dirname(file), name), { originalOnly }))
-}
+  return text.replace(/@import\s+['"]([^'"]+)['"];\s*/g, (_, name) => readCss(path.resolve(path.dirname(file), name), { originalOnly }))}
 function readFrontendSource(file) {
-  const relative = path.isAbsolute(file) ? path.relative(root, file) : file.replace(/^frontend\/src\//, '')
-  if (relative === 'style.css') return readCss()
-  return (implementations[relative] || [relative]).map(name => fs.readFileSync(path.join(root, name), 'utf8')).join('\n')
+  const relative = path.isAbsolute(file)
+    ? path.relative(root, file)
+    : file.replace(/^frontend\/src\//, '');
+  if (relative === 'style.css') return readCss();
+  return fs.readFileSync(path.join(root, relative), 'utf8');
 }
-module.exports = { readFrontendSource, readCss }
+module.exports = { readFrontendSource, readCss };

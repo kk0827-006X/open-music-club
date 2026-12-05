@@ -1,24 +1,27 @@
-const fs = require('node:fs')
-const path = require('node:path')
-const Database = require('better-sqlite3')
-const { initializeFootprintSchema } = require('./footprint')
-const { initializeApplicationNotificationSchema } = require('./applicationNotifications')
-const { initializeBlindBoxSchema } = require('./blindBox')
-const { initializeDanmakuSchema } = require('./danmaku')
-
+const fs = require('node:fs');
+const path = require('node:path');
+const Database = require('better-sqlite3');
+const { initializeNeteaseSessionSchema } = require('./neteaseSession');
+const { initializeFootprintSchema } = require('./footprint');
+const { initializeApplicationNotificationSchema } = require('./applicationNotifications');
+const { initializeAccessLifecycleSchema } = require('./accessLifecycle');
+const { initializeAvatarStudioSchema } = require('./avatarStudio');
+const { initializeFriendsSchema } = require('./friends');
+const { initializeBlindBoxSchema } = require('./blindBox');
+const { initializeDanmakuSchema } = require('./danmaku');
 function createDatabase(databasePath) {
   if (!databasePath) {
-    throw new Error('DATABASE_PATH 不能为空')
+    throw new Error('DATABASE_PATH 不能为空');
   }
 
   if (databasePath !== ':memory:') {
-    fs.mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true })
+    fs.mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true });
   }
 
-  const database = new Database(databasePath)
-  database.pragma('foreign_keys = ON')
-  database.pragma('journal_mode = WAL')
-  return database
+  const database = new Database(databasePath);
+  database.pragma('foreign_keys = ON');
+  database.pragma('journal_mode = WAL');
+  return database;
 }
 
 function initializeSchema(database) {
@@ -157,6 +160,26 @@ function initializeSchema(database) {
       tracks_json TEXT NOT NULL CHECK (json_valid(tracks_json) AND length(tracks_json) <= 12000)
     );
 
+    CREATE TABLE IF NOT EXISTS user_last_played_tracks (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      source TEXT NOT NULL CHECK (source IN ('local', 'netease')),
+      source_id TEXT NOT NULL CHECK (length(source_id) BETWEEN 1 AND 16),
+      started_at INTEGER NOT NULL CHECK (started_at > 0)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_recent_played_tracks (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source TEXT NOT NULL CHECK (source IN ('local', 'netease')),
+      source_id TEXT NOT NULL CHECK (length(source_id) BETWEEN 1 AND 16),
+      started_at INTEGER NOT NULL CHECK (started_at > 0),
+      estimated_start INTEGER NOT NULL DEFAULT 0 CHECK (estimated_start IN (0, 1)),
+      play_order INTEGER NOT NULL,
+      PRIMARY KEY (user_id, source, source_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS index_recent_played_order
+      ON user_recent_played_tracks(user_id, started_at DESC, play_order DESC);
+
     CREATE TABLE IF NOT EXISTS user_two_factor (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       secret_ciphertext TEXT,
@@ -180,14 +203,25 @@ function initializeSchema(database) {
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (user_id, code_hash)
     );
-  `)
-  initializeFootprintSchema(database)
-  initializeApplicationNotificationSchema(database)
-  initializeBlindBoxSchema(database)
-  initializeDanmakuSchema(database)
-}
+  `);
+  database.exec(`CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    digest TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS password_reset_user ON password_reset_tokens(user_id);
+  CREATE TABLE IF NOT EXISTS password_reset_requests (
+    email_digest TEXT PRIMARY KEY, last_at INTEGER NOT NULL, day INTEGER NOT NULL, count INTEGER NOT NULL
+  );`);
+  initializeNeteaseSessionSchema(database);
+  initializeFootprintSchema(database);
+  initializeApplicationNotificationSchema(database);
+  initializeAccessLifecycleSchema(database);
+  initializeAvatarStudioSchema(database);
+  initializeFriendsSchema(database);
+  initializeBlindBoxSchema(database);
+  initializeDanmakuSchema(database);}
 
 module.exports = {
   createDatabase,
   initializeSchema,
-}
+};

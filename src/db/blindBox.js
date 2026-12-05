@@ -356,6 +356,36 @@ function removeTrackData(database, { source, sourceId }) {
     .run(source, sourceId)
 }
 
+// 旧版搜索接口不带封面，入库后可按 source_id 回查详情补封面；缓存与历史抽奖明细一起修。
+function listMissingCoverSources(database) {
+  return database
+    .prepare(
+      `SELECT source, source_id FROM blind_box_tracks
+       WHERE source = 'netease' AND (cover_url IS NULL OR cover_url = '')
+       UNION
+       SELECT source, source_id FROM blind_box_draw_items
+       WHERE source = 'netease' AND (cover_url IS NULL OR cover_url = '')`,
+    )
+    .all()
+}
+
+function updateCover(database, { source, sourceId, coverUrl }) {
+  if (!coverUrl) return 0
+  const cache = database
+    .prepare(
+      `UPDATE blind_box_tracks SET cover_url = ?
+       WHERE source = ? AND source_id = ? AND (cover_url IS NULL OR cover_url = '')`,
+    )
+    .run(coverUrl, source, sourceId).changes
+  const draws = database
+    .prepare(
+      `UPDATE blind_box_draw_items SET cover_url = ?
+       WHERE source = ? AND source_id = ? AND (cover_url IS NULL OR cover_url = '')`,
+    )
+    .run(coverUrl, source, sourceId).changes
+  return cache + draws
+}
+
 module.exports = {
   addFavorite,
   initializeBlindBoxSchema,
@@ -369,9 +399,11 @@ module.exports = {
   listDrawItems,
   listFavoriteBoxes,
   listLocalTracks,
+  listMissingCoverSources,
   listRanking,
   recordDraw,
   removeFavorite,
   removeTrackData,
   saveCachedTracks,
+  updateCover,
 }

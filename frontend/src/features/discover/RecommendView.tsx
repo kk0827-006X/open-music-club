@@ -26,12 +26,15 @@ function dailyCaption() {
 }
 
 // 曲风选择：优先用用户曲库里数量最多的两个风格（排除全部/综合）。
+// 曲风选择：优先用用户曲库里数量最多的风格；不足两个时用默认风格补齐，
+// 否则只抽过一种风格时推荐页会只剩一个曲风。
 function pickGenres(styles: BlindBoxStyle[]): string[] {
   const usable = styles
     .filter((style) => style.key !== 'all' && style.key !== 'other' && style.count > 0)
     .sort((a, b) => b.count - a.count)
-  const keys = usable.slice(0, 2).map((style) => style.key)
-  return keys.length ? keys : FALLBACK_GENRES
+    .map((style) => style.key)
+  const merged = [...usable, ...FALLBACK_GENRES.filter((key) => !usable.includes(key))]
+  return merged.slice(0, 2)
 }
 
 export interface RecommendViewProps {
