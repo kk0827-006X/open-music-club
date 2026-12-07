@@ -1,7 +1,7 @@
 // 乐笺邮局的静态目录：信纸、邮票、邮戳与匿名笔名词表。
 // 这些内容只描述“长什么样、按什么规则解锁”，不保存任何用户数据；
 // 用户实际持有的邮票/信纸记录在数据库表里，避免把目录复制进每个用户的行。
-const { randomInt } = require('node:crypto')
+const { randomInt } = require('node:crypto');
 
 // 信纸主题：className 对应前端 CSS 变量主题，后端只保存 id。
 const STATIONERY = Object.freeze([
@@ -47,7 +47,7 @@ const STATIONERY = Object.freeze([
     className: 'stationery-starlight',
     rule: { type: 'send_count', n: 10 },
   },
-])
+]);
 
 // 邮票：贴用不消耗，只校验“已持有”。rule 是声明式解锁条件。
 const STAMPS = Object.freeze([
@@ -107,7 +107,7 @@ const STAMPS = Object.freeze([
     glyph: '↩',
     rule: { type: 'reply_count', n: 1 },
   },
-])
+]);
 
 // 邮戳完全派生、不建表：读取时按投递时间和信件关系即时计算。
 const POSTMARKS = Object.freeze([
@@ -139,7 +139,7 @@ const POSTMARKS = Object.freeze([
     glyph: '◷',
     rule: { type: 'self_letter' },
   },
-])
+]);
 
 // 匿名笔名：形容词 + 名词 + 两位序号，无需存储词表以外的状态。
 const ANONYMOUS_ADJECTIVES = Object.freeze([
@@ -153,7 +153,7 @@ const ANONYMOUS_ADJECTIVES = Object.freeze([
   '生锈的',
   '透明的',
   '远航的',
-])
+]);
 
 const ANONYMOUS_NOUNS = Object.freeze([
   '留声机',
@@ -166,27 +166,27 @@ const ANONYMOUS_NOUNS = Object.freeze([
   '旅人',
   '月亮',
   '收音机',
-])
+]);
 
 function pick(list) {
-  return list[randomInt(0, list.length)]
+  return list[randomInt(0, list.length)];
 }
 
 function randomAnonymousName() {
-  const serial = String(randomInt(1, 100)).padStart(2, '0')
-  return `${pick(ANONYMOUS_ADJECTIVES)}${pick(ANONYMOUS_NOUNS)} · ${serial}`
+  const serial = String(randomInt(1, 100)).padStart(2, '0');
+  return `${pick(ANONYMOUS_ADJECTIVES)}${pick(ANONYMOUS_NOUNS)} · ${serial}`;
 }
 
 function findStamp(id) {
-  return STAMPS.find((stamp) => stamp.id === id) || null
+  return STAMPS.find((stamp) => stamp.id === id) || null;
 }
 
 function findStationery(id) {
-  return STATIONERY.find((item) => item.id === id) || null
+  return STATIONERY.find((item) => item.id === id) || null;
 }
 
 function findPostmark(id) {
-  return POSTMARKS.find((item) => item.id === id) || null
+  return POSTMARKS.find((item) => item.id === id) || null;
 }
 
 module.exports = {
@@ -199,4 +199,4 @@ module.exports = {
   findStamp,
   findStationery,
   randomAnonymousName,
-}
+};

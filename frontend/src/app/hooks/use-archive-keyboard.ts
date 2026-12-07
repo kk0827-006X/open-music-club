@@ -14,6 +14,7 @@ const details = [
   { entry: 'data-open-selected', back: 'data-back-to-archive', fallback: '[data-wave-field]' },
   { entry: 'data-user-list', back: 'data-user-back', fallback: '[data-user-tab="playlists"]' },
   { entry: 'data-fp-open-post', back: 'data-fp-back', fallback: '[data-fp-tab="square"]' },
+  { entry: 'data-letter-open', back: 'data-detail-back', fallback: '[data-post-tab="inbox"]' },
 ] as const;
 const entryControls =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"], [role="spinbutton"]';
@@ -212,14 +213,16 @@ export function useArchiveKeyboard({
           find(
             page === 'user'
               ? '[data-user-tab][aria-current="page"]'
-              : '[data-fp-tab][aria-current="page"]',
+              : page === 'post'
+                ? '[data-post-tab][aria-current="page"]'
+                : '[data-fp-tab][aria-current="page"]',
           );
         const next = archivePage ? wall : sidebar();
         if (focusControl(next)) {
           event.preventDefault();
           return;
         }
-        if (!archivePage && !next) {
+        if (!archivePage) {
           event.preventDefault();
           focusAfterChange(sidebar);
           return;
@@ -228,9 +231,15 @@ export function useArchiveKeyboard({
       const bounds = active.getBoundingClientRect();
       const positioned = candidates.map((item) => ({ item, rect: item.getBoundingClientRect() }));
       const content = active.matches(
-        '[data-user-tab][aria-current="page"], [data-fp-tab][aria-current="page"]',
+        '[data-user-tab][aria-current="page"], [data-fp-tab][aria-current="page"], [data-post-tab][aria-current="page"]',
       )
-        ? find(page === 'user' ? '[data-user-content]' : '[data-fp-content]')
+        ? find(
+            page === 'user'
+              ? '[data-user-content]'
+              : page === 'post'
+                ? '[data-post-content]'
+                : '[data-fp-content]',
+          )
         : null;
       if (content) {
         const layout = content.getBoundingClientRect();

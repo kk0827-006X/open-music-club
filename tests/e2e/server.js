@@ -51,6 +51,7 @@ async function start() {
     sessionSecret: 'isolated-acceptance-session-only',
     twoFactor: { encryptionKey: Buffer.alloc(32, 11).toString('base64') },
     localMusic: { storageRoot: path.join(directory, 'storage'), maximumUploadMegabytes: 5 },
+    postOffice: { config: { attachmentDirectory: path.join(directory, 'post-attachments') } },
     mail: {
       env: {
         MAIL_ENABLED: 'true',

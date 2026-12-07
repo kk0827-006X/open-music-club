@@ -15,6 +15,9 @@ const DEFAULT_RATE_LIMITS = Object.freeze({
   accountClosure: { windowMs: 15 * 60 * 1000, limit: 5 },
   listeningRooms: { windowMs: 15 * 60 * 1000, limit: 120 },
   listeningRoomJoin: { windowMs: 15 * 60 * 1000, limit: 20 },
+  postOffice: { windowMs: 15 * 60 * 1000, limit: 180 },
+  postOfficeAttachmentUpload: { windowMs: 60 * 60 * 1000, limit: 20 },
+  postOfficeAttachmentDownload: { windowMs: 15 * 60 * 1000, limit: 120 },
 });
 
 function parsePositiveInteger(value, name, fallback) {

@@ -117,13 +117,13 @@ PersistentKeepalive = 25
 ├── current -> releases/...  systemd WorkingDirectory
 └── shared/
     ├── data/                SQLite
-    ├── storage/             music / covers / temp
+    ├── storage/             music / covers / temp / post-attachments
     └── runtime-tmp/         网易云匿名运行配置的专用临时目录
 
 /etc/open-music-club.env     root 管理的私有环境文件
 ```
 
-各 release 下 `storage` 指向同一持久目录。当前代码没有 `STORAGE_PATH` 环境变量，实际默认由 `WorkingDirectory` 下的 `storage` 决定；不能虚构一个变量后以为上传已持久化。
+各 release 下 `storage` 指向同一持久目录。当前代码没有 `STORAGE_PATH` 环境变量，实际默认由 `WorkingDirectory` 下的 `storage` 决定；不能虚构一个变量后以为上传已持久化。邮局附件同样存放在该持久目录中，通过鉴权接口提供下载。备份时将附件文件与 SQLite 记录一同保留。
 
 环境草案：
 

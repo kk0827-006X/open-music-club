@@ -29,7 +29,6 @@ const { createListeningRoomsRouter } = require('./routes/listeningRooms.routes')
 const { createListeningRoomService } = require('./services/listeningRoom.service');
 const { createPostOfficeRouter } = require('./routes/postOffice.routes');
 const { createPostOfficeConfig } = require('./config/postOffice');
-const { createPostOfficeNotifier } = require('./services/postOfficeNotifier.service');
 const {
   createCsrfProtection,
   createHttpsEnforcement,
@@ -40,6 +39,7 @@ const {
 } = require('./middleware/security');
 
 const LISTENING_ROOMS_PATH = '/api/listening-rooms';
+const POST_OFFICE_PATH = '/api/post';
 
 function createApp({
   databasePath,
@@ -210,16 +210,17 @@ function createApp({
     createFriendsRouter({ database, sessionSecret, submitLimiter: rateLimiters?.friendRequests }),
   );
   const postOfficeConfig = createPostOfficeConfig(postOffice.config);
-  const postOfficeNotifier = postOffice.notifier ?? createPostOfficeNotifier();
   app.use(
-    '/api/post',
+    POST_OFFICE_PATH,
     requireLogin,
-    ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
+    ...(rateLimiters ? [rateLimiters.postOffice] : []),
     createPostOfficeRouter({
       database,
       config: postOfficeConfig,
-      notifier: postOfficeNotifier,
       clock: postOffice.clock,
+      logger: securityConfig.logger,
+      attachmentUploadLimiter: rateLimiters?.postOfficeAttachmentUpload,
+      attachmentDownloadLimiter: rateLimiters?.postOfficeAttachmentDownload,
     }),
   );
   app.use(
@@ -238,6 +239,7 @@ function createApp({
       database,
       factor: twoFactorService,
       listeningRooms: app.locals.listeningRooms,
+      postOfficeConfig,
       limiter: rateLimiters?.accountClosure,
       logger: securityConfig.logger,
     }),
@@ -284,8 +286,8 @@ function createApp({
       error?.type === 'entity.parse.failed' &&
       (listeningRoomsRequest ||
         requestPath === '/api/me/account' ||
-        ['/api/footprint', '/api/me/friends'].some(
-          (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
+        ['/api/footprint', '/api/me/friends', POST_OFFICE_PATH].some(
+          (prefix) => requestPath === prefix || requestPath.startsWith(`${prefix}/`),
         ));
     const status = payloadTooLarge ? 413 : invalidJson ? 400 : 500;
     securityConfig.logger.error({

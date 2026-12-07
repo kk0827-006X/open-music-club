@@ -16,13 +16,27 @@ async function prepare(page) {
       json: { tracks: tracks.slice(offset, offset + Number(query.get('limit'))) },
     });
   });
+  await page.route('**/api/post/inbox', (route) =>
+    route.fulfill({ json: { success: true, letters: [], nextCursor: null, unread: 0 } }),
+  );
+  await page.route('**/api/post/overview', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        unread: 0,
+        notifyInApp: true,
+        quota: { remaining: 20, dailyLimit: 20 },
+        collection: { stamps: 0, totalStamps: 0 },
+      },
+    }),
+  );
   await page.route('**/api/local/music/9/stream', (route) =>
     route.fulfill({ contentType: 'audio/wav', body: wave() }),
   );
 }
 
 async function openFavorites(page, mobile = false) {
-  for (let index = 0; index < 3; index++) await press(page, 'ArrowRight');
+  for (let index = 0; index < 4; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'user')).toBeFocused();
   await press(page, 'Enter');
   await expect(page).toHaveURL(/\/user$/);
@@ -61,6 +75,15 @@ test('从顶部导航进入档案墙，回车开专辑，逐层退出后给喜�
   await expect(nav(page, 'library')).toBeFocused();
 
   await press(page, 'ArrowRight');
+  await press(page, 'ArrowRight');
+  await expect(nav(page, 'post')).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page).toHaveURL(/\/post$/);
+  await expect(nav(page, 'post')).toHaveAttribute('aria-current', 'page');
+  await nav(page, 'post').focus();
+  await press(page, 'ArrowDown');
+  await expect(page.locator('[data-post-tab="inbox"]')).toBeFocused();
+  await nav(page, 'post').focus();
   await press(page, 'ArrowRight');
   await expect(nav(page, 'footprint')).toBeFocused();
   await press(page, 'Enter');
@@ -121,7 +144,7 @@ test('方向键在设置弹窗内移动，输入框保留光标操作，队列�
   page,
 }) => {
   await prepare(page);
-  for (let index = 0; index < 5; index++) await press(page, 'ArrowRight');
+  for (let index = 0; index < 6; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'settings')).toBeFocused();
   await press(page, 'Enter');
   const settings = page.locator('[data-settings-dialog]');
@@ -135,7 +158,7 @@ test('方向键在设置弹窗内移动，输入框保留光标操作，队列�
   await press(page, 'Escape');
   await expect(settings).toBeHidden();
   await expect(nav(page, 'settings')).toBeFocused();
-  for (let index = 0; index < 3; index++) await press(page, 'ArrowLeft');
+  for (let index = 0; index < 4; index++) await press(page, 'ArrowLeft');
   await expect(nav(page, 'search')).toBeFocused();
   await press(page, 'Enter');
   const input = page.getByRole('searchbox', { name: '搜索音乐' });

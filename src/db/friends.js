@@ -110,6 +110,14 @@ function createFriendsRepository(database) {
       AND relation.accepted_at IS NOT NULL
     ORDER BY relation.accepted_at DESC, friend.id DESC LIMIT @limit OFFSET @offset
   `);
+  const selectAcceptedFriend = database.prepare(`
+    SELECT 1
+    FROM friend_relationships AS relation
+    JOIN users AS friend ON friend.id = @friendId AND friend.status = 'active'
+    WHERE min(relation.requester_id, relation.recipient_id) = min(@userId, @friendId)
+      AND max(relation.requester_id, relation.recipient_id) = max(@userId, @friendId)
+      AND relation.accepted_at IS NOT NULL
+  `);
   const selectFriendAvatar = database.prepare(`
     SELECT profile.avatar_data AS avatar
     FROM friend_relationships AS relation
@@ -195,7 +203,9 @@ function createFriendsRepository(database) {
     reply: reply.immediate,
     listIncoming: (userId, page) => selectIncoming.all({ ...page, userId, now: Date.now() }),
     listOutgoing: (userId, page) => selectOutgoing.all({ ...page, userId, now: Date.now() }),
-    listFriends: (userId, page) => selectFriends.all({ ...page, userId }),
+    listFriends: (userId, page = { limit: -1, offset: 0 }) =>
+      selectFriends.all({ ...page, userId }),
+    hasFriend: (userId, friendId) => Boolean(selectAcceptedFriend.get({ userId, friendId })),
     readAvatar: (userId, friendId) => selectFriendAvatar.get({ userId, friendId })?.avatar,
     withdraw: (userId, submissionId) =>
       withdrawSubmission.run(submissionId, userId, Date.now()).changes > 0,

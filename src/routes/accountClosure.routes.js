@@ -5,8 +5,16 @@ const { deleteAccountData } = require('../db/accountClosure');
 const { clearSessionCookie } = require('../middleware/requireLogin');
 const { sendSecurityError } = require('../middleware/security');
 const { sessionIsValid } = require('../services/twoFactor.service');
+const { flushAttachmentCleanup } = require('../services/postOfficeAttachments.service');
 
-function createAccountClosureRouter({ database, factor, listeningRooms, limiter, logger }) {
+function createAccountClosureRouter({
+  database,
+  factor,
+  listeningRooms,
+  limiter,
+  logger,
+  postOfficeConfig,
+}) {
   const router = express.Router();
   const closeAccount = database.transaction((req, passwordMatches, code) => {
     const user = findUserById(database, req.user.id);
@@ -57,6 +65,9 @@ function createAccountClosureRouter({ database, factor, listeningRooms, limiter,
     const failure = closeAccount.immediate(req, matches, code);
     if (failure) return sendSecurityError(res, ...failure);
 
+    if (postOfficeConfig) {
+      flushAttachmentCleanup({ database, config: postOfficeConfig, logger });
+    }
     clearSessionCookie(req, res);
     try {
       listeningRooms.removeUser(req.user.id);

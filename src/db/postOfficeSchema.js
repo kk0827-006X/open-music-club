@@ -1,13 +1,10 @@
-// 乐笺邮局建表脚本。
-// 独立成文件，宿主只需要在 initializeSchema（或各自的 schema 初始化处）末尾调用一次即可。
-// 包含：信件、邮票、信纸、拒收名单、个人设置、限额配置、好友关系、明信片附件。
-// 所有语句都是 IF NOT EXISTS，重复调用安全。
-const { DEFAULT_LIMITS } = require('../config/postOffice')
+// 乐笺邮局的信件、收件偏好、寄送额度和附件结构。
+const { DEFAULT_LIMITS } = require('../config/postOffice');
 
 function initializePostOfficeSchema(database) {
   database.exec(`
 -- 乐笺邮局：信件本体。时间统一使用 epoch 毫秒，便于前后端直接比较。
--- deliver_at 是“送达时间”，读写查询都以它为唯一可见性依据（惰性投递）。
+-- 预约信在到达 deliver_at 时才对收件人可见，草稿不会投递。
 CREATE TABLE IF NOT EXISTS post_letters (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -21,6 +18,7 @@ CREATE TABLE IF NOT EXISTS post_letters (
   stationery_id TEXT,
   stamp_id TEXT,
   anon_name TEXT,
+  recipient_alias TEXT,
   deliver_at INTEGER,
   read_at INTEGER,
   status TEXT NOT NULL DEFAULT 'draft'
@@ -29,7 +27,8 @@ CREATE TABLE IF NOT EXISTS post_letters (
   pub_recipient_ok INTEGER NOT NULL DEFAULT 0 CHECK (pub_recipient_ok IN (0, 1)),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  deleted_at INTEGER
+  deleted_at INTEGER,
+  purged_at INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS index_post_letters_inbox
@@ -37,7 +36,7 @@ CREATE INDEX IF NOT EXISTS index_post_letters_inbox
 CREATE INDEX IF NOT EXISTS index_post_letters_outbox
   ON post_letters(sender_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS index_post_letters_root
-  ON post_letters(root_id, created_at, id);
+  ON post_letters(COALESCE(root_id, id), created_at, id);
 CREATE INDEX IF NOT EXISTS index_post_letters_wall
   ON post_letters(pub_sender_ok, pub_recipient_ok, deliver_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS index_post_letters_status
@@ -82,24 +81,17 @@ CREATE TABLE IF NOT EXISTS post_config (
   value TEXT NOT NULL
 );
 
--- 好友关系：一条记录代表一次好友申请，accepted 即双方互为好友。
--- 邮局只允许好友之间寄信与收信，因此这张表是投递权限的唯一依据。
-CREATE TABLE IF NOT EXISTS post_friend_requests (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  addressee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'accepted', 'rejected')),
-  created_at INTEGER NOT NULL,
-  responded_at INTEGER,
-  UNIQUE (requester_id, addressee_id),
-  CHECK (requester_id <> addressee_id)
+-- 已提交的寄送单独计数。撤回草稿或清空回收站都不会退还当天的已用额度。
+CREATE TABLE IF NOT EXISTS post_send_events (
+  id INTEGER PRIMARY KEY,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  sent_at INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS index_post_friend_requests_inbox
-  ON post_friend_requests(addressee_id, status, created_at DESC);
-CREATE INDEX IF NOT EXISTS index_post_friend_requests_outbox
-  ON post_friend_requests(requester_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS index_post_send_events_sender
+  ON post_send_events(sender_id, sent_at, recipient_id);
+CREATE INDEX IF NOT EXISTS index_post_send_events_expiry ON post_send_events(sent_at);
 
 -- 明信片附件：图片或文件先上传为“未绑定”（letter_id 为空），保存信件时再绑定。
 -- 文件本体在 storage/post-attachments 下，数据库只存元数据，下载必须走登录校验接口。
@@ -120,13 +112,24 @@ CREATE INDEX IF NOT EXISTS index_post_attachments_letter
 CREATE INDEX IF NOT EXISTS index_post_attachments_pending
   ON post_attachments(uploader_id, created_at DESC) WHERE letter_id IS NULL;
 
+-- SQLite 删除行时先在同一事务登记待清理文件，包括删除账号引发的级联。
+CREATE TABLE IF NOT EXISTS post_attachment_file_cleanup (
+  stored_name TEXT PRIMARY KEY NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS queue_post_attachment_file_cleanup
+AFTER DELETE ON post_attachments
+BEGIN
+  INSERT OR IGNORE INTO post_attachment_file_cleanup (stored_name) VALUES (OLD.stored_name);
+END;
+
 INSERT OR IGNORE INTO post_config (key, value) VALUES
   ('daily_send_limit', '${DEFAULT_LIMITS.dailySendLimit}'),
   ('daily_recipient_limit', '${DEFAULT_LIMITS.dailyRecipientLimit}'),
   ('in_flight_limit', '${DEFAULT_LIMITS.inFlightLimit}');
-  `)
+  `);
 }
 
 module.exports = {
   initializePostOfficeSchema,
-}
+};

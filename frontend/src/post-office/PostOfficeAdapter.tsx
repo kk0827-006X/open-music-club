@@ -1,30 +1,46 @@
-import { useEffect, useRef } from 'react'
-import type { SearchItem } from '../../shared/music.ts'
-import { mountPostOfficePage } from './post-office-page.ts'
+import { useEffect, useRef } from 'react';
+import type { SearchItem } from '../shared/music.ts';
+import { useLatest } from '../shared/react/hooks.ts';
+import { mountPostOfficePage } from './post-office-page.ts';
 
 type Props = {
-  active: boolean
-  role?: 'user' | 'admin'
-  play: (song: SearchItem) => Promise<void> | void
-  enqueue: (song: SearchItem) => void
-}
+  active: boolean;
+  role?: 'user' | 'admin';
+  play: (song: SearchItem) => Promise<void> | void;
+  enqueue: (song: SearchItem) => void;
+  openFriends: () => void;
+};
 
-// 邮局页面是原生 TS 挂载式的：React 只负责创建宿主、控制显隐与销毁。
-export default function PostOfficeAdapter({ active, role = 'user', play, enqueue }: Props) {
-  const host = useRef<HTMLDivElement>(null)
+export default function PostOfficeAdapter({
+  active,
+  role = 'user',
+  play,
+  enqueue,
+  openFriends,
+}: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const page = useRef<ReturnType<typeof mountPostOfficePage> | null>(null);
+  const commands = useLatest({ play, enqueue, openFriends });
 
   useEffect(() => {
-    if (!host.current) return
-    const page = mountPostOfficePage(host.current, { play, enqueue, role })
-    return () => page.destroy()
-  }, [play, enqueue, role])
+    if (!host.current) return;
+    const mounted = mountPostOfficePage(host.current, {
+      active: false,
+      role,
+      play: (song) => commands.current.play(song),
+      enqueue: (song) => commands.current.enqueue(song),
+      openFriends: () => commands.current.openFriends(),
+    });
+    page.current = mounted;
+    return () => {
+      mounted.destroy();
+      page.current = null;
+    };
+  }, [commands, role]);
 
   useEffect(() => {
-    const element = host.current?.querySelector<HTMLElement>('.post-office-page')
-    if (!element) return
-    element.hidden = !active
-    element.inert = !active
-  }, [active])
+    page.current?.setActive(active);
+  }, [active, role]);
 
-  return <div ref={host} />
+  return <div ref={host} />;
 }

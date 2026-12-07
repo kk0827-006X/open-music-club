@@ -21,12 +21,12 @@ import { ErrorBoundary } from '../shared/react/ErrorBoundary.tsx';
 import type { PlayerCommands, WorkspaceProps, WorkspaceRefs } from './types.ts';
 import type { useWorkspaceNavigation } from './hooks/use-workspace-navigation.ts';
 import type { useWorkspaceScene } from './hooks/use-workspace-scene.ts';
-import PostOfficeAdapter from '../features/post-office/PostOfficeAdapter.tsx';
 
 const UploadMusicForm = lazy(() => import('../features/upload/UploadMusicForm.tsx'));
 const UserPage = lazy(() => import('../features/user/UserPage.tsx'));
 const AvatarStudio = lazy(() => import('../features/avatar/AvatarStudio.tsx'));
 const FootprintPage = lazy(() => import('../features/footprint/FootprintPage.tsx'));
+const PostOfficeAdapter = lazy(() => import('../post-office/PostOfficeAdapter.tsx'));
 const tabs = [
   ['library', '音乐库', 'library'],
   ['search', '搜索', 'search'],
@@ -86,6 +86,7 @@ export function WorkspaceView({
     setKeepPlayerVisible(enabled);
   };
   const closeSearch = () => setSongQuery(null);
+  const openFriends = useCallback(() => show('user'), [show]);
   const { scene, entryPhase, pageEntryPhase, entering } = archiveScene;
   const { albums, refresh } = usePersonalAlbums(client, page === 'archive', recentPlaybackRevision);
   const collectionChanged = useCallback(() => {
@@ -218,6 +219,7 @@ export function WorkspaceView({
             {visited.has('post') && (
               <PostOfficeAdapter
                 active={page === 'post'}
+                openFriends={openFriends}
                 role={role}
                 play={playerCommands.play}
                 enqueue={playerCommands.enqueue}
