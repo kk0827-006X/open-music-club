@@ -12,6 +12,7 @@ const {
   uploadedMusicIndexes,
   migrateUploadedMusicOwnership,
 } = require('./localMusicSchema');
+const { initializePostOfficeSchema } = require('./postOfficeSchema');
 
 function createDatabase(databasePath) {
   if (!databasePath) {
@@ -200,6 +201,7 @@ function initializeSchema(database) {
   initializeAccessLifecycleSchema(database);
   initializeAvatarStudioSchema(database);
   initializeFriendsSchema(database);
+  initializePostOfficeSchema(database);
 }
 
 module.exports = {
