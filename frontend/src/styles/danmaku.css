@@ -1,0 +1,229 @@
+.player-danmaku {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  align-content: start;
+  margin-block-start: 6px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.player-danmaku-toolbar,
+.player-danmaku-filters,
+.player-danmaku-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.player-danmaku input:not([type='checkbox']),
+.player-danmaku select,
+.player-danmaku button {
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.7rem;
+}
+
+.player-danmaku button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.player-danmaku button[aria-expanded='true'],
+.player-danmaku button[type='submit'] {
+  border-color: var(--color-action-06);
+  background: var(--color-action-06);
+  color: var(--color-inverse-03);
+}
+
+.player-danmaku button:disabled,
+.player-danmaku input:disabled,
+.player-danmaku select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.player-danmaku-toolbar label,
+.player-danmaku-filters label,
+.player-danmaku-attachments label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.player-danmaku-toolbar,
+.player-danmaku-filters,
+.player-danmaku-fields,
+.player-danmaku-attachments {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.player-danmaku-overlay {
+  position: absolute;
+  inset: auto 0 100%;
+  height: min(114px, 17vh);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.player-danmaku-overlay > div {
+  position: absolute;
+  top: calc(var(--dm-lane) * 31%);
+  left: var(--dm-travel);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(92%, 380px);
+  padding: 2px 7px;
+  transform: translateX(var(--dm-shift));
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.player-danmaku-overlay > div[data-kind='image'] {
+  padding-block: 1px;
+}
+
+.player-danmaku-overlay > div > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-danmaku-overlay img {
+  display: block;
+  width: auto;
+  max-width: 90px;
+  max-height: 32px;
+  object-fit: contain;
+}
+
+.player-danmaku-overlay[data-reduced='true'] > div {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.player-danmaku-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-danmaku-messages {
+  display: grid;
+  max-height: min(14vh, 116px);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-danmaku-messages li {
+  display: grid;
+  grid-template-columns: minmax(58px, 20%) minmax(0, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  align-items: start;
+  padding-block: 5px;
+  border-block-end: 1px solid var(--hairline);
+  color: var(--ink);
+  font-size: 0.7rem;
+}
+
+.player-danmaku-message-meta,
+.player-danmaku-message-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-danmaku-message-meta {
+  color: var(--muted);
+}
+
+.player-danmaku-message-body img {
+  width: auto;
+  max-width: 100%;
+  max-height: 98px;
+  object-fit: contain;
+}
+
+.player-danmaku-message-body audio {
+  width: 100%;
+  max-width: 280px;
+}
+
+.player-danmaku-form {
+  display: grid;
+  gap: 6px;
+}
+
+.player-danmaku-fields {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-danmaku-attachments input {
+  max-width: 100%;
+}
+
+.player-danmaku-selected {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-danmaku-selected > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-danmaku-empty,
+.player-danmaku-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.player-danmaku-status:empty {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  .player-danmaku-fields {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .player-danmaku-fields input {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .player-danmaku-fields button {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}

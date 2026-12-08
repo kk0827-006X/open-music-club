@@ -6,7 +6,14 @@ const { clearSessionCookie } = require('../middleware/requireLogin');
 const { sendSecurityError } = require('../middleware/security');
 const { sessionIsValid } = require('../services/twoFactor.service');
 
-function createAccountClosureRouter({ database, factor, listeningRooms, limiter, logger }) {
+function createAccountClosureRouter({
+  database,
+  factor,
+  listeningRooms,
+  limiter,
+  cleanupDanmakuMedia,
+  logger,
+}) {
   const router = express.Router();
   const closeAccount = database.transaction((req, passwordMatches, code) => {
     const user = findUserById(database, req.user.id);
@@ -57,6 +64,11 @@ function createAccountClosureRouter({ database, factor, listeningRooms, limiter,
     const failure = closeAccount.immediate(req, matches, code);
     if (failure) return sendSecurityError(res, ...failure);
 
+    try {
+      cleanupDanmakuMedia?.();
+    } catch {
+      logger.warn?.({ event: 'account_closed_danmaku_cleanup_failed', requestId: req.requestId });
+    }
     clearSessionCookie(req, res);
     try {
       listeningRooms.removeUser(req.user.id);

@@ -30,6 +30,7 @@ cookies.txt
 storage/music/*
 storage/covers/*
 storage/temp/*
+storage/danmaku/
 !storage/music/.gitkeep
 !storage/covers/.gitkeep
 !storage/temp/.gitkeep

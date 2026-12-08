@@ -10,6 +10,7 @@ const DEFAULT_RATE_LIMITS = Object.freeze({
   download: { windowMs: 15 * 60 * 1000, limit: 120 },
   netease: { windowMs: 15 * 60 * 1000, limit: 120 },
   personalLibrary: { windowMs: 15 * 60 * 1000, limit: 120 },
+  danmaku: { windowMs: 15 * 60 * 1000, limit: 180 },
   footprint: { windowMs: 15 * 60 * 1000, limit: 180 },
   friendRequests: { windowMs: 60 * 60 * 1000, limit: 10 },
   accountClosure: { windowMs: 15 * 60 * 1000, limit: 5 },

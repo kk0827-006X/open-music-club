@@ -96,6 +96,8 @@ async function start() {
     return closeServer(callback);
   };
   app.locals.accessLifecycle.start();
+  const danmakuCleanup = setInterval(app.locals.danmaku.drainMedia, 60_000);
+  danmakuCleanup.unref();
   server.requestTimeout = requestTimeout;
   server.headersTimeout = headersTimeout;
   server.keepAliveTimeout = keepAliveTimeout;
@@ -104,6 +106,7 @@ async function start() {
     console.log(`Open Music Club 已启动：${visibleAddress}`);
   });
   server.on('close', () => {
+    clearInterval(danmakuCleanup);
     app.locals.neteaseQr.close();
     neteaseService.close().catch(() => console.error('网易云请求资源关闭失败'));
     app.locals.accessLifecycle.stop().catch(() => console.error('申请邮件任务停止失败'));

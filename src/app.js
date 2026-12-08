@@ -21,6 +21,8 @@ const { createLocalMusicConfig } = require('./config/localMusic');
 const { createLocalMusicRouter } = require('./routes/localMusic.routes');
 const { createPersonalLibraryRouter } = require('./routes/personalLibrary.routes');
 const { createBlindBoxRouter } = require('./routes/blindBox.routes');
+const { createDanmakuRouter } = require('./routes/danmaku.routes');
+const { createDanmakuService } = require('./services/danmaku.service');
 const { createUserProfileRouter } = require('./routes/userProfile.routes');
 const { createAccountClosureRouter } = require('./routes/accountClosure.routes');
 const { createFootprintRouter } = require('./routes/footprint.routes');
@@ -38,6 +40,7 @@ const {
 } = require('./middleware/security');
 
 const LISTENING_ROOMS_PATH = '/api/listening-rooms';
+const DANMAKU_PATH = '/api/me/danmaku';
 
 function createApp({
   databasePath,
@@ -108,6 +111,12 @@ function createApp({
   app.locals.mail = mailService;
   app.locals.listeningRooms = createListeningRoomService();
   try {
+    app.locals.danmaku = createDanmakuService({
+      database,
+      storageRoot: localMusicConfig.storageRoot,
+      logger: securityConfig.logger,
+    });
+    app.locals.danmaku.drainMedia();
     app.locals.accessLifecycle = createAccessLifecycleService({
       database,
       mail: mailService,
@@ -218,6 +227,16 @@ function createApp({
     }),
   );
   app.use(
+    DANMAKU_PATH,
+    requireLogin,
+    ...(rateLimiters ? [rateLimiters.danmaku] : []),
+    createDanmakuRouter({
+      service: app.locals.danmaku,
+      uploadLimiter: rateLimiters?.upload,
+      downloadLimiter: rateLimiters?.download,
+    }),
+  );
+  app.use(
     '/api/me',
     requireLogin,
     ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
@@ -226,6 +245,7 @@ function createApp({
       factor: twoFactorService,
       listeningRooms: app.locals.listeningRooms,
       limiter: rateLimiters?.accountClosure,
+      cleanupDanmakuMedia: app.locals.danmaku.drainMedia,
       logger: securityConfig.logger,
     }),
     createUserProfileRouter(database),
@@ -272,7 +292,7 @@ function createApp({
       error?.type === 'entity.parse.failed' &&
       (listeningRoomsRequest ||
         requestPath === '/api/me/account' ||
-        ['/api/footprint', '/api/me/friends', '/api/me/blind-box'].some(
+        ['/api/footprint', '/api/me/friends', '/api/me/blind-box', DANMAKU_PATH].some(
           (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
         ));
     const status = payloadTooLarge ? 413 : invalidJson ? 400 : 500;

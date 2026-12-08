@@ -143,6 +143,7 @@ describe('公网通信安全基线', () => {
       'accountClosure',
       'listeningRooms',
       'listeningRoomJoin',
+      'danmaku',
       'personalLibrary',
       'footprint',
       'twoFactor',
