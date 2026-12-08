@@ -40,6 +40,25 @@ function openUrl(url) {
 }
 
 describe('发现页推荐数据', () => {
+  it('所有来源宕机时报错，真正空库仍可正常渲染', async () => {
+    const { createDiscoverClient } = await import('../frontend/src/services/music/discover.ts');
+    const unavailable = createDiscoverClient(
+      async () => reply({}, 502),
+      async () => {
+        throw new Error('隔离故障');
+      },
+    );
+    await assert.rejects(unavailable.load(), /推荐暂时无法加载/);
+    const empty = createDiscoverClient(
+      async (url) =>
+        openUrl(url).pathname === '/api/local/music'
+          ? reply({ success: true, tracks: [] })
+          : reply({ code: 200, result: { songs: [] } }),
+      async () => [],
+    );
+    assert.deepEqual(await empty.load(), { latest: [], forYou: [], genres: [] });
+  });
+
   it('保留站内上传顺序，按近期歌手排序且只向网易云搜索预设曲风', async () => {
     const { createDiscoverClient } = await import('../frontend/src/services/music/discover.ts');
     const requests = [];

@@ -21,12 +21,12 @@ import { ErrorBoundary } from '../shared/react/ErrorBoundary.tsx';
 import type { PlayerCommands, WorkspaceProps, WorkspaceRefs } from './types.ts';
 import type { useWorkspaceNavigation } from './hooks/use-workspace-navigation.ts';
 import type { useWorkspaceScene } from './hooks/use-workspace-scene.ts';
+import DiscoverWorkspace from './DiscoverWorkspace.tsx';
 
 const UploadMusicForm = lazy(() => import('../features/upload/UploadMusicForm.tsx'));
 const UserPage = lazy(() => import('../features/user/UserPage.tsx'));
 const AvatarStudio = lazy(() => import('../features/avatar/AvatarStudio.tsx'));
 const FootprintPage = lazy(() => import('../features/footprint/FootprintPage.tsx'));
-const DiscoverWorkspace = lazy(() => import('./DiscoverWorkspace.tsx'));
 const tabs = [
   ['library', '音乐库', 'library'],
   ['discover', '发现', 'discover'],

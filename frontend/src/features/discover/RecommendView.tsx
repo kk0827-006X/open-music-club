@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   createDiscoverClient,
   uniqueDiscoverSongs,
@@ -10,6 +10,7 @@ import { replaceBrokenCover } from '../../shared/react/image.ts';
 import { IconButton } from '../../shared/react/ui.tsx';
 
 const BATCH_SIZE = 6;
+const FEED_CACHE_MS = 60_000;
 
 type TrackActions = {
   onPlay?: (track: MusicItem) => void;
@@ -107,9 +108,17 @@ export function RecommendView({
   const [attempt, setAttempt] = useState(0);
   const [batch, setBatch] = useState(0);
   const [status, setStatus] = useState('');
+  const loaded = useRef<{ client: DiscoverClient; attempt: number; at: number } | null>(null);
 
   useEffect(() => {
     if (!active) return;
+    const previous = loaded.current;
+    if (
+      previous?.client === client &&
+      previous.attempt === attempt &&
+      Date.now() - previous.at < FEED_CACHE_MS
+    )
+      return;
     const request = new AbortController();
     setLoading(true);
     setLoadFailed(false);
@@ -120,7 +129,10 @@ export function RecommendView({
     async function load() {
       try {
         const next = await client.load(request.signal);
-        if (!request.signal.aborted) setFeed(next);
+        if (!request.signal.aborted) {
+          loaded.current = { client, attempt, at: Date.now() };
+          setFeed(next);
+        }
       } catch {
         if (!request.signal.aborted) setLoadFailed(true);
       } finally {

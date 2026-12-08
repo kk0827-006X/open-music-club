@@ -74,18 +74,21 @@ export function createDiscoverClient(
       credentials: 'same-origin',
       signal,
     });
-    if (!response.ok) return [];
+    if (!response.ok) throw new Error('推荐搜索暂时不可用');
     const body = await response.json();
-    if (!body || typeof body !== 'object' || !('code' in body) || body.code !== 200) return [];
+    if (!body || typeof body !== 'object' || !('code' in body) || body.code !== 200)
+      throw new Error('推荐搜索暂时不可用');
     return uniqueDiscoverSongs(toNeteaseSearchItems(body, 'song')).slice(0, GENRE_LIMIT);
   }
 
   async function load(signal?: AbortSignal): Promise<DiscoverFeed> {
+    let availableSources = 0;
     async function available(get: () => Promise<MusicItem[]>): Promise<MusicItem[]> {
       signal?.throwIfAborted();
       try {
         const items = await get();
         signal?.throwIfAborted();
+        availableSources += 1;
         return items;
       } catch {
         signal?.throwIfAborted();
@@ -97,9 +100,8 @@ export function createDiscoverClient(
       available(() => fetchLocalSearchItems(fetcher, signal)),
       available(async () => {
         const tracks = await recentPlayed(signal);
-        return Array.isArray(tracks)
-          ? tracks.filter((track) => track?.playable).map(toPersonalSong)
-          : [];
+        if (!Array.isArray(tracks)) throw new Error('最近播放暂时不可用');
+        return tracks.filter((track) => track?.playable).map(toPersonalSong);
       }),
       Promise.all(
         GENRES.map(async ({ key, label, keyword }) => ({
@@ -109,6 +111,7 @@ export function createDiscoverClient(
         })),
       ),
     ]);
+    if (!availableSources) throw new Error('推荐暂时无法加载');
     const netease = await completeNeteaseSongCovers(
       uniqueDiscoverSongs(searchedGenres.flatMap(({ tracks }) => tracks)),
       fetcher,
