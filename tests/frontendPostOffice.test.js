@@ -283,6 +283,57 @@ describe('乐笺邮局前端', () => {
     });
   });
 
+  it('编辑旧草稿保留原信纸、邮票、匿名与预约设置，过期预约不会即时投递', async () => {
+    const updates = [];
+    await withReactHarness(
+      async (h) => {
+        const { ComposeView } = await load('features/post-office/ComposeView.tsx');
+        const renderDraft = (deliverAt) =>
+          h.render(
+            h.React.createElement(ComposeView, {
+              key: deliverAt,
+              client: {
+                updateLetter: async (id, changes) => {
+                  updates.push({ id, changes });
+                  return letter({ id, status: 'scheduled' });
+                },
+              },
+              members: [{ id: 2, nickname: '收件人', blocked: false }],
+              selfId: 1,
+              senderName: '当前账号',
+              initial: {
+                draftId: 7,
+                recipientId: 2,
+                trackKey: 'local:3',
+                note: '更新正文',
+                deliverAt,
+              },
+              onCancel: () => {},
+              onSent: () => {},
+            }),
+          );
+        const future = Date.now() + 3_600_000;
+        await renderDraft(future);
+        await h.click('[data-compose-draft]');
+        await renderDraft(future + 1);
+        await h.click('[data-compose-send]');
+        assert.equal(updates.length, 2);
+        for (const { id, changes } of updates) {
+          assert.equal(id, 7);
+          for (const field of ['stationeryId', 'stampId', 'anonymous', 'deliverAt']) {
+            assert.equal(Object.hasOwn(changes, field), false);
+          }
+        }
+        assert.equal(updates[1].changes.send, true);
+        await renderDraft(Date.now() - 60_000);
+        await h.click('[data-compose-send]');
+        assert.equal(updates.length, 2);
+        assert.match(h.require('.post-compose-feedback').textContent, /定时投递至少需要/);
+      },
+      { fetch: async () => ({ ok: true, json: async () => ({ success: true, tracks: [] }) }) },
+    );
+  });
+
   it('原生 React 邮局页复用统一侧栏、合并信箱、精简写信页并按需聚合设置', async () => {
     const calls = [];
     const cleanedAttachments = [];
@@ -291,6 +342,9 @@ describe('乐笺邮局前端', () => {
     let finishUpload;
     let finishPenPals;
     let penPalSignal;
+    let cityAttempts = 0;
+    let finishMore;
+    let moreSignal;
     let currentSettings = { notifyInApp: true, cityId: null };
     const readLetter = letter({
       status: 'read',
@@ -319,9 +373,15 @@ describe('乐笺邮局前端', () => {
         },
         collection: { stamps: 1, stationery: 1, totalStamps: 8, totalStationery: 6 },
       }),
-      inbox: async () => {
+      inbox: async ({ cursor } = {}, signal) => {
         calls.push('inbox');
-        return { letters: [letter()], nextCursor: null, unread: 1 };
+        if (cursor) {
+          moreSignal = signal;
+          return new Promise((resolve) => {
+            finishMore = resolve;
+          });
+        }
+        return { letters: [letter()], nextCursor: 'old-page', unread: 1 };
       },
       outbox: async () => {
         calls.push('outbox');
@@ -370,7 +430,11 @@ describe('乐笺邮局前端', () => {
       blocks: async () => [],
       block: async () => ({ blocked: true, userId: 2 }),
       unblock: async () => ({ blocked: false, userId: 2 }),
-      cities: async () => [{ id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 }],
+      cities: async () => {
+        cityAttempts += 1;
+        if (cityAttempts < 3) throw new Error('暂时无法读取城市');
+        return [{ id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 }];
+      },
       penPalRoute: async () => ({
         penPal: { id: 2, nickname: '好友小王' },
         me: { city: null },
@@ -437,10 +501,16 @@ describe('乐笺邮局前端', () => {
         await h.click('[data-detail-play="7"]');
         assert.equal(played, 1);
 
-        // 同一信箱内切换「寄出」与「收到」
+        // 翻页未完成时切换信箱，旧分页结果不得追加到寄件箱。
+        await h.click('[data-post-more]');
         await h.click('[data-mailbox-box="out"]');
         assert.ok(calls.includes('outbox'));
+        finishMore({ letters: [letter({ id: 71 })], nextCursor: 'stale', unread: 1 });
+        await h.flush();
+        assert.equal(moreSignal?.aborted, true);
         assert.match(h.require('[data-post-list]').textContent, /寄出去的一首歌/);
+        assert.equal(h.query('[data-letter-open="71"]'), null);
+        assert.equal(h.query('[data-post-more]'), null);
         await h.click('[data-mailbox-box="in"]');
 
         // 打开信箱偏好弹窗：复用原生 Modal 与 SquishSwitch
@@ -471,7 +541,13 @@ describe('乐笺邮局前端', () => {
         await h.click('[data-post-tab="penpals"]');
         finishPenPals([]);
         await h.flush();
-        h.require('[data-post-city]');
+        assert.equal(h.query('[data-post-city] option[value="beijing"]'), null);
+        await h.click('[data-post-tab="trash"]');
+        await h.click('[data-post-tab="penpals"]');
+        finishPenPals([]);
+        await h.flush();
+        assert.equal(cityAttempts, 3);
+        h.require('[data-post-city] option[value="beijing"]');
 
         // 极简写信页：只保留收/寄件人、随信歌曲、内容、附件，无信纸/邮票/匿名/定时
         await h.click('[data-post-new]');

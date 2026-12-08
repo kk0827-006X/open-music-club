@@ -137,8 +137,8 @@ export function ComposeView({
       trackKey: track?.key ?? null,
       note,
       mode,
-      scheduled: false,
-      deliverAt: null,
+      scheduled: initial.deliverAt != null,
+      deliverAt: initial.deliverAt ?? null,
       isSelf: targetId === selfId,
     });
     if (validation) {
@@ -154,10 +154,8 @@ export function ComposeView({
         trackTitle: track?.title ?? null,
         trackArtist: track?.artist ?? null,
         note,
-        stationeryId: 'plain',
-        stampId: null,
-        anonymous: false,
-        deliverAt: null,
+        // 编辑草稿时保留界面中无法编辑的信纸、邮票、匿名和预约设置。
+        ...(!initial.draftId ? { stationeryId: 'plain' } : {}),
       };
       if (initial.parentId && !initial.draftId) payload.parentId = initial.parentId;
       if (attachmentsRef.current.length)

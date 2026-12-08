@@ -737,17 +737,11 @@ function createPostOfficeService({
     let deliverAt = changes.deliverAt !== undefined ? changes.deliverAt : row.deliver_at;
     let status = 'delivered';
 
-    if (recipient.id === user.id) {
-      if (deliverAt === null) {
-        throw new PostOfficeError('写给自己的时光信必须选择未来送达时间');
-      }
+    if (deliverAt !== null) {
       assertDeliveryWindow(deliverAt, nowMs, config);
       status = 'scheduled';
-    } else if (deliverAt !== null && deliverAt >= nowMs + config.minDelayMs) {
-      assertDeliveryWindow(deliverAt, nowMs, config);
-      status = 'scheduled';
-    } else if (deliverAt !== null && deliverAt > nowMs) {
-      throw new PostOfficeError('定时投递至少需要 60 秒后送达');
+    } else if (recipient.id === user.id) {
+      throw new PostOfficeError('写给自己的时光信必须选择未来送达时间');
     } else {
       deliverAt = nowMs;
     }

@@ -107,6 +107,7 @@ export const PostOfficePage = forwardRef<PostOfficePageHandle, PostOfficePagePro
     const openEditDraft = (letter: PostLetter) => {
       openCompose({
         draftId: letter.id,
+        deliverAt: letter.deliverAt,
         recipientId: letter.recipient.id ?? undefined,
         parentId: letter.parentId ?? undefined,
         trackKey: letter.track?.key ?? null,

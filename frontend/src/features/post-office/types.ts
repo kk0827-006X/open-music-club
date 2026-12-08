@@ -16,6 +16,7 @@ export interface ComposeInitial {
   recipientId?: number;
   parentId?: number;
   draftId?: number;
+  deliverAt?: number | null;
   trackKey?: string | null;
   trackTitle?: string | null;
   trackArtist?: string | null;

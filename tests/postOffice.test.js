@@ -296,6 +296,24 @@ describe('乐笺邮局 API', () => {
     assert.equal((await recipientAgent.get(`/api/post/pen-pals/${sender.id}/route`)).status, 404);
   });
 
+  it('匿名预约草稿修改正文后保留笔名和送达时间，预约过期后拒绝隐式即时投递', async () => {
+    const deliverAt = Date.now() + 120_000;
+    const draft = await createLetter({ action: 'draft', anonymous: true, deliverAt });
+    assert.equal(draft.status, 201, draft.text);
+    const url = `/api/post/letters/${draft.body.letter.id}`;
+    const edited = await senderAgent.patch(url).send({ note: '只改正文' });
+    assert.equal(edited.status, 200, edited.text);
+    assert.equal(edited.body.letter.sender.anonymous, true);
+    assert.equal(edited.body.letter.deliverAt, deliverAt);
+
+    clockOffset += 180_000;
+    const expired = await senderAgent.patch(url).send({ send: true });
+    assert.equal(expired.status, 400, expired.text);
+    assert.equal((await senderAgent.get(url)).body.letter.status, 'draft');
+    assert.equal((await recipientAgent.get(url)).status, 404);
+    assert.equal((await senderAgent.get('/api/post/overview')).body.quota.sentToday, 0);
+  });
+
   it('跨日发送旧草稿计入当天限额，收件人彻底删除不退还额度', async () => {
     clockOffset -= 24 * 60 * 60 * 1000;
     const draft = await createLetter({ action: 'draft' });

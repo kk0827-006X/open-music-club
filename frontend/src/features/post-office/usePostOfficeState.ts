@@ -176,7 +176,7 @@ export function usePostOfficeState({
         const [items, nextSettings, nextCities] = await Promise.all([
           api.penPals(signal),
           api.settings(signal).catch(() => null),
-          citiesLoadedRef.current ? Promise.resolve(null) : api.cities(signal).catch(() => []),
+          citiesLoadedRef.current ? Promise.resolve(null) : api.cities(signal).catch(() => null),
         ]);
         if (signal.aborted) return;
         setPenPals(items);
@@ -219,34 +219,43 @@ export function usePostOfficeState({
   ]);
 
   const loadMoreLetters = async () => {
-    if (!cursor || loading) return;
+    const signal = requestRef.current?.signal;
+    if (!cursor || loading || !signal || signal.aborted) return;
     setLoading(true);
     try {
       const page = activeSearch
-        ? await api.search(activeSearch, cursor)
+        ? await api.search(activeSearch, cursor, signal)
         : box === 'in'
-          ? await api.inbox({ cursor, unread: filter === 'unread', penPalId: penPalFilter?.id })
-          : await api.outbox({ cursor, status: filter || undefined });
+          ? await api.inbox(
+              { cursor, unread: filter === 'unread', penPalId: penPalFilter?.id },
+              signal,
+            )
+          : await api.outbox({ cursor, status: filter || undefined }, signal);
+      if (signal.aborted) return;
       setLetters((prev) => [...prev, ...page.letters]);
       setCursor(page.nextCursor);
     } catch (error) {
-      setFeedback({ text: postOfficeErrorMessage(error, '加载更多失败'), error: true });
+      if (!signal.aborted && !isPostOfficeAbort(error))
+        setFeedback({ text: postOfficeErrorMessage(error, '加载更多失败'), error: true });
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 
   const loadMoreWall = async () => {
-    if (!wallCursor || loading) return;
+    const signal = requestRef.current?.signal;
+    if (!wallCursor || loading || !signal || signal.aborted) return;
     setLoading(true);
     try {
-      const page = await api.wall(wallCursor);
+      const page = await api.wall(wallCursor, signal);
+      if (signal.aborted) return;
       setWallLetters((prev) => [...prev, ...page.letters]);
       setWallCursor(page.nextCursor);
     } catch (error) {
-      setWallStatus({ text: postOfficeErrorMessage(error, '明信片加载失败'), error: true });
+      if (!signal.aborted && !isPostOfficeAbort(error))
+        setWallStatus({ text: postOfficeErrorMessage(error, '明信片加载失败'), error: true });
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 
