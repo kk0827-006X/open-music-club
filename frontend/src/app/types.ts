@@ -7,6 +7,7 @@ import type { MusicQueue } from '../features/queue/model.ts';
 import type { UserPageHandle } from '../features/user/UserPage.tsx';
 import type { SettingsDialogHandle } from '../features/settings/SettingsDialog.tsx';
 import type { FootprintPageHandle } from '../features/footprint/FootprintPage.tsx';
+import type { PostOfficePageHandle } from '../features/post-office/types.ts';
 import type { createPersonalLibraryClient } from '../services/music/personal-library.ts';
 import type { createFootprintClient } from '../services/music/footprint.ts';
 import type { mountArchiveScene, ArchiveSceneController } from '../graphics/archive/scene-host.ts';
@@ -37,6 +38,7 @@ export interface WorkspaceRefs {
   settings: RefObject<SettingsDialogHandle | null>;
   user: RefObject<UserPageHandle | null>;
   footprint: RefObject<FootprintPageHandle | null>;
+  post: RefObject<PostOfficePageHandle | null>;
   inputRef: RefObject<HTMLInputElement | null>;
 }
 

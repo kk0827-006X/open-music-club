@@ -19,6 +19,7 @@ export default function Workspace(props: WorkspaceProps) {
     settings: useRef(null),
     user: useRef(null),
     footprint: useRef(null),
+    post: useRef(null),
     inputRef: useRef(null),
   };
   const [selected, setSelected] = useState(demoAlbums[initialIndex]);

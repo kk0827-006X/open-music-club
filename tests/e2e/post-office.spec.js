@@ -21,16 +21,17 @@ async function login(api, account) {
 }
 
 async function sendTrack(page, { title, note, source }) {
-  await page.locator('[data-post-tab="letters"]').click();
-  await page.getByRole('button', { name: '写一封信' }).click();
+  await expect(page.locator('[data-post-new]')).toHaveCount(1);
+  await page.locator('[data-post-new]').click();
   const composer = page.getByRole('region', { name: '撰写信件' });
+  await expect(composer).toBeVisible();
   await composer.getByLabel(/收信人/).selectOption({ label: '密码流程验收成员' });
   if (source === 'netease') {
     await composer.getByRole('button', { name: '网易云' }).click();
     await composer.getByRole('searchbox', { name: '搜索歌曲' }).fill(title);
   }
   await composer.getByRole('button', { name: new RegExp(title) }).click();
-  await composer.getByLabel(/短笺/).fill(note);
+  await composer.locator('[data-compose-note]').fill(note);
   const sent = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/post/letters' &&
@@ -108,8 +109,14 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
       route.fulfill({ contentType: 'audio/wav', body: wave() }),
     );
     await page.goto('/post');
+    // 顶部品牌字标保持可见，左侧导航 4 项且分隔线可交互。
+    await expect(page.locator('.archive-brand')).toBeVisible();
+    await expect(page.locator('.post-office-page .sidebar-divider')).toBeVisible();
+    await expect(page.locator('[data-post-tab]')).toHaveCount(4);
+
     await sendTrack(page, localLetter);
     await sendTrack(page, neteaseLetter);
+    await expect(page.locator('[data-mailbox-box="out"]')).toHaveAttribute('aria-pressed', 'true');
 
     const inbox = await recipient.newPage();
     await inbox.goto('/post');

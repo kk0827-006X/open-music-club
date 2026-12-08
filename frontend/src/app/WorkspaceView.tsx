@@ -26,7 +26,7 @@ const UploadMusicForm = lazy(() => import('../features/upload/UploadMusicForm.ts
 const UserPage = lazy(() => import('../features/user/UserPage.tsx'));
 const AvatarStudio = lazy(() => import('../features/avatar/AvatarStudio.tsx'));
 const FootprintPage = lazy(() => import('../features/footprint/FootprintPage.tsx'));
-const PostOfficeAdapter = lazy(() => import('../post-office/PostOfficeAdapter.tsx'));
+const PostOfficePage = lazy(() => import('../features/post-office/PostOfficePage.tsx'));
 const tabs = [
   ['library', '音乐库', 'library'],
   ['search', '搜索', 'search'],
@@ -76,8 +76,17 @@ export function WorkspaceView({
     onPersonalQueueReady,
     initialIndex = 0,
   } = workspace;
-  const { archive, sceneContainer, library, playerView, settings, user, footprint, inputRef } =
-    refs;
+  const {
+    archive,
+    sceneContainer,
+    library,
+    playerView,
+    settings,
+    user,
+    footprint,
+    post,
+    inputRef,
+  } = refs;
   const { page, route, visited, show, songQuery, setSongQuery } = navigation;
   const [searchAlbum, setSearchAlbum] = useState<SearchAlbumSelection>();
   const [keepPlayerVisible, setKeepPlayerVisible] = useState(readKeepPlayerVisible);
@@ -217,12 +226,14 @@ export function WorkspaceView({
           </div>
           <div data-post-host>
             {visited.has('post') && (
-              <PostOfficeAdapter
+              <PostOfficePage
+                ref={post}
                 active={page === 'post'}
                 openFriends={openFriends}
                 role={role}
                 play={playerCommands.play}
                 enqueue={playerCommands.enqueue}
+                personalLibrary={client}
               />
             )}
           </div>

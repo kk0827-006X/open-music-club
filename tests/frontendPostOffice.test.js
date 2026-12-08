@@ -3,11 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
 const { pathToFileURL } = require('node:url');
-const { JSDOM } = require(
-  require.resolve('jsdom', { paths: [path.resolve('vendor/api-enhanced')] }),
-);
-
-const tick = () => new Promise((resolve) => setImmediate(resolve));
+const { withReactHarness } = require('./helpers/reactHarness');
 
 const frontend = (name) => path.resolve(__dirname, '../frontend/src', name);
 const load = (name) => import(pathToFileURL(frontend(name)).href);
@@ -57,6 +53,7 @@ function letter(overrides = {}) {
       publishRecipient: true,
     },
     removedByAdmin: false,
+    attachments: [],
     ...overrides,
   };
 }
@@ -187,115 +184,6 @@ describe('乐笺邮局前端', () => {
     assert.equal(validateCompose({ ...base, scheduled: true, deliverAt: now + 90_000 }, now), null);
   });
 
-  it('信件卡片与墙上卡片转义用户内容，匿名信只展示笔名', async () => {
-    const { letterCardMarkup, wallCardMarkup } = await load('post-office/letter-components.ts');
-    const card = letterCardMarkup(
-      letter({
-        note: '<script>alert(1)</script>',
-        sender: { id: null, nickname: '<img src=x onerror=1>', anonymous: true },
-      }),
-    );
-    assert.doesNotMatch(card, /<script>/);
-    assert.doesNotMatch(card, /<img src=x/);
-    assert.match(card, /&lt;script&gt;/);
-    assert.match(card, /匿名来信/);
-    assert.match(card, /data-letter-open="7"/);
-
-    const wall = wallCardMarkup(letter({ note: '</article><script>bad</script>' }));
-    assert.doesNotMatch(wall, /<script>bad/);
-    assert.match(wall, /data-post-play="7"/);
-  });
-
-  it('写信模板按持有状态禁用未解锁信纸和邮票，并把短笺转义进 textarea', async () => {
-    const { createComposeMarkup } = await load('post-office/compose-markup.ts');
-    const markup = createComposeMarkup({
-      members: [{ id: 2, nickname: '寄件人', blocked: false }],
-      collection: collection(),
-      selfId: 1,
-      initial: {
-        note: '</textarea><script>x</script>',
-        trackKey: 'local:3',
-        trackTitle: '夜航',
-        trackArtist: '歌手',
-      },
-    });
-    assert.match(markup, /&lt;\/textarea&gt;&lt;script&gt;/);
-    assert.doesNotMatch(markup, /<\/textarea><script>/);
-    assert.match(markup, /value="dusk"[^>]*disabled/);
-    assert.match(markup, /value="ten_posts"[^>]*disabled/);
-    assert.match(markup, /value="first_post"/);
-    assert.match(markup, /寄给未来的自己/);
-    const draftMarkup = createComposeMarkup({
-      members: [{ id: 2, nickname: '寄件人', blocked: false }],
-      collection: collection(),
-      selfId: 1,
-      initial: { draftId: 12, recipientId: 2, note: '草稿' },
-    });
-    assert.match(draftMarkup, /继续写这封草稿/);
-  });
-
-  it('邮局页面保留 6 个邮局标签，好友管理由用户页提供', async () => {
-    const { createPostOfficeMarkup } = await load('post-office/page-markup.ts');
-    for (const markup of [createPostOfficeMarkup('user'), createPostOfficeMarkup('admin')]) {
-      for (const tab of ['inbox', 'letters', 'gallery', 'penpals', 'trash', 'settings']) {
-        assert.match(markup, new RegExp(`data-post-tab="${tab}"`));
-      }
-      // 写信并入寄信、明信片墙与收藏册合并、管理端整体移除
-      assert.doesNotMatch(markup, /data-post-tab="compose"/);
-      assert.doesNotMatch(markup, /data-post-tab="outbox"/);
-      assert.doesNotMatch(markup, /data-post-tab="wall"/);
-      assert.doesNotMatch(markup, /data-post-tab="collection"/);
-      assert.doesNotMatch(markup, /data-post-tab="admin"/);
-      assert.doesNotMatch(markup, /data-post-tab="friends"/);
-    }
-  });
-
-  it('航线图按两座城市生成弧线与节点，缺城市时给出提示', async () => {
-    const { createRouteMapMarkup } = await load('post-office/route-map.ts');
-    const route = {
-      penPal: { id: 2, nickname: '收件人' },
-      me: { city: { id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 } },
-      penPalCity: { id: 'shanghai', name: '上海', country: '中国', lat: 31.23, lon: 121.47 },
-      missingCity: { me: false, penPal: false },
-      stats: { letters: 2, distanceKm: 2134, cities: 2, countries: 1, firstAt: 1, lastAt: 2 },
-      letters: [
-        {
-          id: 8,
-          direction: 'out',
-          note: '第二封',
-          trackTitle: '夜航',
-          trackArtist: '测试歌手',
-          deliverAt: 2,
-          distanceKm: 1067,
-        },
-        {
-          id: 7,
-          direction: 'in',
-          note: '第一封',
-          trackTitle: null,
-          trackArtist: null,
-          deliverAt: 1,
-          distanceKm: 1067,
-        },
-      ],
-    };
-    const markup = createRouteMapMarkup(route);
-    assert.match(markup, /class="post-route-map"/);
-    assert.match(markup, /北京/);
-    assert.match(markup, /上海/);
-    assert.equal((markup.match(/class="post-route-arc[ "]/g) || []).length, 2);
-    assert.match(markup, /post-route-ocean/);
-    assert.match(markup, /viewBox="/);
-
-    const missing = createRouteMapMarkup({
-      ...route,
-      me: { city: null },
-      missingCity: { me: true, penPal: false },
-    });
-    assert.match(missing, /post-route-empty/);
-    assert.match(missing, /设置/);
-  });
-
   it('时间与状态文案可读，投递倒计时按天/小时/分钟降级', async () => {
     const { deliveryCountdown, formatDateTime, statusText, scheduleBounds } =
       await load('services/post-office.ts');
@@ -312,55 +200,117 @@ describe('乐笺邮局前端', () => {
     assert.match(bounds.max, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
 
-  it('邮局样式只使用主题变量，并由 style.css 统一导入', () => {
+  it('邮局样式只使用主题变量、不覆盖全站字体或隐藏顶部品牌，且旧原生目录已移除', () => {
     const css = fs.readFileSync(frontend('styles/post-office.css'), 'utf8');
     assert.match(
       fs.readFileSync(frontend('style.css'), 'utf8'),
       /@import '\.\/styles\/post-office\.css'/,
     );
     assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/);
+    assert.doesNotMatch(css, /--post-serif|font-family/);
+    assert.doesNotMatch(css, /\.album-archive\[data-view='post'\]\s*\.archive-nav\s*\{/);
+    assert.doesNotMatch(
+      css,
+      /\.album-archive\[data-view='post'\]\s*\.archive-brand\s*\{[^}]*opacity:\s*0/,
+    );
     assert.match(css, /\.stationery-plain/);
     assert.match(css, /\.post-office-page/);
     assert.match(css, /prefers-reduced-motion/);
+    assert.equal(fs.existsSync(frontend('post-office')), false);
   });
 
-  it('页面挂载后能读信、切换收藏册并打开写信视图', async () => {
-    const dom = new JSDOM('<div id="host"></div>', { url: 'http://localhost' });
-    const globals = [
-      'window',
-      'document',
-      'Element',
-      'HTMLElement',
-      'HTMLButtonElement',
-      'HTMLInputElement',
-      'HTMLSelectElement',
-      'HTMLFormElement',
-      'HTMLTextAreaElement',
-      'Node',
-      'AbortController',
-      'FormData',
-    ];
-    const originals = Object.fromEntries(globals.map((key) => [key, global[key]]));
-    for (const key of globals) if (dom.window[key]) global[key] = dom.window[key];
+  it('信件卡片自动转义用户输入，航线图支持两城连线与缺城提示', async () => {
+    await withReactHarness(async (h) => {
+      const { LetterCard } = await load('features/post-office/LetterParts.tsx');
+      const { RouteMap } = await load('features/post-office/RouteMap.tsx');
+      await h.render(
+        h.React.createElement(
+          'ul',
+          null,
+          h.React.createElement(LetterCard, {
+            letter: letter({
+              note: '<script>alert(1)</script>',
+              sender: { id: null, nickname: '<img src=x onerror=1>', anonymous: true },
+            }),
+            selected: false,
+            onOpen: () => {},
+          }),
+        ),
+      );
+      assert.equal(h.query('script'), null);
+      assert.equal(h.query('img[src="x"]'), null);
+      assert.match(h.require('[data-letter-open="7"]').textContent, /匿名来信/);
+
+      const route = {
+        penPal: { id: 2, nickname: '收件人' },
+        me: { city: { id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 } },
+        penPalCity: { id: 'shanghai', name: '上海', country: '中国', lat: 31.23, lon: 121.47 },
+        missingCity: { me: false, penPal: false },
+        stats: { letters: 2, distanceKm: 2134, cities: 2, countries: 1, firstAt: 1, lastAt: 2 },
+        letters: [
+          {
+            id: 8,
+            direction: 'out',
+            note: '第二封',
+            trackTitle: '夜航',
+            trackArtist: '测试歌手',
+            deliverAt: 2,
+            distanceKm: 1067,
+          },
+          {
+            id: 7,
+            direction: 'in',
+            note: '第一封',
+            trackTitle: null,
+            trackArtist: null,
+            deliverAt: 1,
+            distanceKm: 1067,
+          },
+        ],
+      };
+      await h.render(h.React.createElement(RouteMap, { route }));
+      h.require('svg.post-route-map');
+      assert.equal(h.document.querySelectorAll('.post-route-arc').length, 2);
+      assert.match(h.require('svg.post-route-map').textContent, /北京/);
+      assert.match(h.require('svg.post-route-map').textContent, /上海/);
+
+      await h.render(
+        h.React.createElement(RouteMap, {
+          route: { ...route, me: { city: null }, missingCity: { me: true, penPal: false } },
+        }),
+      );
+      assert.match(h.require('.post-route-empty').textContent, /笔友档案/);
+    });
+  });
+
+  it('原生 React 邮局页复用统一侧栏、合并信箱、精简写信页并按需聚合设置', async () => {
     const calls = [];
+    const cleanedAttachments = [];
+    let submits = 0;
+    let played = 0;
+    let finishUpload;
+    let finishPenPals;
+    let penPalSignal;
+    let currentSettings = { notifyInApp: true, cityId: null };
     const readLetter = letter({
       status: 'read',
       readAt: 1_760_000_100_000,
       permissions: { ...letter().permissions, read: false },
     });
-    let members = [{ id: 2, nickname: '寄件人', blocked: false }];
-    let membersLoaded = 0;
-    let submits = 0;
-    const cleanedAttachments = [];
-    let finishUpload;
-    let finishSubmit;
-    let finishPenPals;
+    const outboxLetter = letter({
+      id: 9,
+      direction: 'out',
+      status: 'delivered',
+      note: '寄出去的一首歌。',
+      permissions: { ...letter().permissions, read: false, reply: false },
+    });
+
     const client = {
       overview: async () => ({
         userId: 1,
         unread: 1,
-        notifyInApp: true,
-        outbox: { draft: 0 },
+        notifyInApp: currentSettings.notifyInApp,
+        outbox: { delivered: 1 },
         quota: {
           limits: { dailySendLimit: 20, dailyRecipientLimit: 5, inFlightLimit: 50 },
           sentToday: 0,
@@ -373,11 +323,11 @@ describe('乐笺邮局前端', () => {
         calls.push('inbox');
         return { letters: [letter()], nextCursor: null, unread: 1 };
       },
-      outbox: async () => ({ letters: [], nextCursor: null, counts: {} }),
-      letter: async () => {
-        calls.push('letter');
-        return letter();
+      outbox: async () => {
+        calls.push('outbox');
+        return { letters: [outboxLetter], nextCursor: null, counts: { delivered: 1 } };
       },
+      letter: async () => letter(),
       markRead: async () => {
         calls.push('markRead');
         return { letter: readLetter, stampsGained: ['first_post'] };
@@ -386,10 +336,7 @@ describe('乐笺邮局前端', () => {
         calls.push('collection');
         return collection();
       },
-      members: async () => {
-        membersLoaded += 1;
-        return members;
-      },
+      members: async () => [{ id: 2, nickname: '好友小王', blocked: false }],
       uploadAttachments: () =>
         new Promise((resolve) => {
           finishUpload = resolve;
@@ -398,50 +345,44 @@ describe('乐笺邮局前端', () => {
         cleanedAttachments.push(id);
         return { deleted: true };
       },
-      createLetter: () => {
+      createLetter: async () => {
         submits += 1;
-        return new Promise((resolve) => {
-          finishSubmit = resolve;
-        });
+        return outboxLetter;
       },
       thread: async () => ({ rootId: 7, letters: [letter()], length: 1 }),
       updateLetter: async () => letter(),
       deleteLetter: async () => ({ deleted: true }),
       wall: async () => ({ letters: [], nextCursor: null }),
-      penPals: () =>
-        new Promise((resolve) => {
+      penPals: (signal) => {
+        penPalSignal = signal;
+        return new Promise((resolve) => {
           finishPenPals = resolve;
-        }),
-      trash: async () => ({ letters: [], purged: 0, retentionDays: 30 }),
+        });
+      },
+      trash: async () => ({ letters: [], retentionDays: 30 }),
       restoreTrash: async () => ({ restored: true }),
       purgeTrash: async () => ({ deleted: true }),
-      settings: async () => ({ notifyInApp: true, cityId: null }),
-      saveSettings: async (next) => next,
+      settings: async () => currentSettings,
+      saveSettings: async (next) => {
+        currentSettings = { ...currentSettings, ...next };
+        return currentSettings;
+      },
       blocks: async () => [],
-      block: async () => ({ blocked: true }),
+      block: async () => ({ blocked: true, userId: 2 }),
+      unblock: async () => ({ blocked: false, userId: 2 }),
       cities: async () => [{ id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 }],
       penPalRoute: async () => ({
-        penPal: { id: 2, nickname: '寄件人' },
-        me: { city: { id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 } },
-        penPalCity: { id: 'shanghai', name: '上海', country: '中国', lat: 31.23, lon: 121.47 },
-        missingCity: { me: false, penPal: false },
-        stats: { letters: 1, distanceKm: 1067, cities: 2, countries: 1, firstAt: 1, lastAt: 1 },
-        letters: [
-          {
-            id: 7,
-            direction: 'out',
-            note: '今晚想把这支曲子寄给你。',
-            trackTitle: '夜航',
-            trackArtist: '测试歌手',
-            deliverAt: 1_760_000_000_000,
-            distanceKm: 1067,
-          },
-        ],
+        penPal: { id: 2, nickname: '好友小王' },
+        me: { city: null },
+        penPalCity: null,
+        missingCity: { me: true, penPal: true },
+        stats: { letters: 1, distanceKm: 0, cities: 0, countries: 0, firstAt: 1, lastAt: 1 },
+        letters: [],
       }),
-      unblock: async () => ({ blocked: false }),
       search: async () => ({ letters: [], nextCursor: null }),
     };
-    dom.window.fetch = async (url) => ({
+
+    const fetchStub = async (url) => ({
       ok: true,
       status: 200,
       json: async () =>
@@ -457,154 +398,119 @@ describe('乐笺邮局前端', () => {
                   album: { name: '专辑' },
                   durationMs: 1000,
                   coverUrl: null,
-                  uploadedBy: { nickname: '寄件人' },
+                  uploadedBy: { nickname: '好友小王' },
                 },
               ],
             }
           : { csrfToken: 'token' },
     });
-    let page;
-    try {
-      const { mountPostOfficePage } = await load('post-office/post-office-page.ts');
-      const host = dom.window.document.querySelector('#host');
-      let played = 0;
-      page = mountPostOfficePage(host, {
-        play: async () => {
-          played += 1;
-        },
-        enqueue: () => undefined,
-        client,
-      });
-      await tick();
-      await tick();
-      assert.equal(host.querySelectorAll('[data-letter-open]').length, 1);
-      assert.equal(host.querySelector('[data-post-unread]').textContent, '1');
 
-      host.querySelector('[data-letter-open="7"]').click();
-      await tick();
-      await tick();
-      assert.ok(calls.includes('markRead'));
-      assert.match(host.querySelector('[data-post-detail]').textContent, /今晚想把这支曲子寄给你/);
-      assert.match(host.querySelector('[data-post-detail]').textContent, /读信后获得邮票/);
+    await withReactHarness(
+      async (h) => {
+        const { default: PostOfficePage } = await load('features/post-office/PostOfficePage.tsx');
+        await h.render(
+          h.React.createElement(PostOfficePage, {
+            active: true,
+            client,
+            personalLibrary: { profile: async () => ({ nickname: '当前测试者' }) },
+            play: async () => {
+              played += 1;
+            },
+            enqueue: () => {},
+          }),
+        );
 
-      const playButton = host.querySelector('[data-detail-play]');
-      playButton.click();
-      await tick();
-      assert.equal(played, 1);
+        // 统一布局：可拖动分隔线 + LineSidebar 4 项标签 + 唯一右上角写信入口
+        h.require('.sidebar-layout--post');
+        h.require('button.sidebar-divider[role="separator"]');
+        assert.deepEqual(
+          [...h.document.querySelectorAll('[data-post-tab]')].map((el) => el.dataset.postTab),
+          ['inbox', 'gallery', 'penpals', 'trash'],
+        );
+        assert.match(h.require('.post-eyebrow').textContent, /乐笺邮局/);
+        assert.equal(h.document.querySelectorAll('[data-post-new]').length, 1);
 
-      host.querySelector('[data-post-tab="gallery"]').click();
-      await tick();
-      await tick();
-      assert.ok(calls.includes('collection'));
-      assert.match(host.querySelector('[data-post-extra]').textContent, /邮票/);
-      assert.match(host.querySelector('[data-post-extra]').textContent, /明信片墙/);
+        // 读信与播放
+        await h.click('[data-letter-open="7"]');
+        assert.ok(calls.includes('markRead'));
+        assert.match(h.require('[data-post-detail-panel]').textContent, /今晚想把这支曲子寄给你/);
+        await h.click('[data-detail-play="7"]');
+        assert.equal(played, 1);
 
-      assert.equal(host.querySelector('[data-post-tab="friends"]'), null);
+        // 同一信箱内切换「寄出」与「收到」
+        await h.click('[data-mailbox-box="out"]');
+        assert.ok(calls.includes('outbox'));
+        assert.match(h.require('[data-post-list]').textContent, /寄出去的一首歌/);
+        await h.click('[data-mailbox-box="in"]');
 
-      // 写信入口在顶部按钮，写信与寄件箱共用一个标签
-      host.querySelector('[data-post-new]').click();
-      await tick();
-      await tick();
-      await tick();
-      assert.ok(host.querySelector('[data-post-compose]'));
-      assert.equal(
-        host.querySelector('[data-compose-manage-friends]').getAttribute('href'),
-        '/user',
-      );
-      assert.equal(
-        host.querySelector('[data-compose-recipient] option[value="2"]').textContent,
-        '寄件人',
-      );
-      host.querySelector('[data-compose-note]').value = '尚未保存的短笺';
-      host.querySelector('[data-compose-recipient]').value = '2';
-      host.querySelector('[data-compose-track="local:3"]').click();
-      members = [
-        { id: 2, nickname: '寄件人已改名', blocked: false },
-        { id: 4, nickname: '新好友', blocked: false },
-      ];
-      const beforeReturn = membersLoaded;
-      page.setActive(false);
-      dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
-      page.setActive(true);
-      await tick();
-      assert.equal(membersLoaded, beforeReturn + 1);
-      assert.equal(host.querySelector('[data-compose-note]').value, '尚未保存的短笺');
-      assert.equal(host.querySelector('[data-compose-recipient]').value, '2');
-      assert.ok(host.querySelector('[data-compose-recipient] option[value="4"]'));
-      assert.match(host.querySelector('[data-compose-selected]').textContent, /夜航/);
+        // 打开信箱偏好弹窗：复用原生 Modal 与 SquishSwitch
+        await h.click('[data-post-prefs-open]');
+        const prefsModal = h.require('[data-post-prefs-modal]');
+        assert.equal(prefsModal.open, true);
+        await h.click('[data-post-prefs-modal] [role="switch"]');
+        assert.equal(currentSettings.notifyInApp, false);
+        assert.equal(h.query('[data-post-unread]'), null);
+        await h.click('[data-post-prefs-close]');
 
-      // 离开邮局表单后，慢速航线请求不得覆盖新页面。
-      host.querySelector('[data-post-tab="penpals"]').click();
-      host.querySelector('[data-post-tab="settings"]').click();
-      await tick();
-      finishPenPals([]);
-      await tick();
-      assert.ok(host.querySelector('[data-post-settings-form]'));
-      assert.equal(host.querySelector('.post-penpals'), null);
+        // 切到明信片页：保留收藏册，且仍只有右上角唯一写信入口
+        await h.click('[data-post-tab="gallery"]');
+        assert.ok(calls.includes('collection'));
+        assert.match(h.require('[data-post-content]').textContent, /明信片墙/);
+        assert.match(h.require('[data-post-content]').textContent, /收藏册/);
+        assert.equal(h.document.querySelectorAll('[data-post-new]').length, 1);
 
-      members = [{ id: 4, nickname: '新好友', blocked: false }];
-      host.querySelector('[data-post-tab="letters"]').click();
-      host.querySelector('[data-post-new]').click();
-      await tick();
-      assert.equal(host.querySelector('[data-compose-note]').value, '尚未保存的短笺');
-      assert.equal(host.querySelector('[data-compose-recipient]').value, '');
-      assert.match(host.querySelector('[data-compose-selected]').textContent, /夜航/);
+        // 快速切换笔友档案 -> 回收站：旧请求被中止，不会覆盖新视图
+        await h.click('[data-post-tab="penpals"]');
+        await h.click('[data-post-tab="trash"]');
+        assert.equal(penPalSignal?.aborted, true);
+        finishPenPals([]);
+        await h.flush();
+        assert.match(h.require('[data-post-content]').textContent, /回收站/);
 
-      // 附件上传中无法发送；主动离开后清理此表单不再拥有的附件。
-      const upload = () => {
-        const files = host.querySelector('[data-compose-files]');
+        // 切回笔友档案检查内嵌城市选择
+        await h.click('[data-post-tab="penpals"]');
+        finishPenPals([]);
+        await h.flush();
+        h.require('[data-post-city]');
+
+        // 极简写信页：只保留收/寄件人、随信歌曲、内容、附件，无信纸/邮票/匿名/定时
+        await h.click('[data-post-new]');
+        h.require('[data-post-compose]');
+        assert.equal(h.require('[data-compose-sender]').textContent, '当前测试者');
+        assert.equal(h.query('input[name="post-stationery"]'), null);
+        assert.equal(h.query('input[name="post-stamp"]'), null);
+        assert.equal(h.query('[data-compose-anonymous]'), null);
+        assert.equal(h.query('[data-compose-schedule]'), null);
+        assert.equal(h.query('[data-compose-publish]'), null);
+
+        // 附件上传中禁用提交，离开写信页后清理未绑定附件
+        const files = h.require('[data-compose-files]');
         Object.defineProperty(files, 'files', {
-          value: [new dom.window.File(['image'], 'picture.png', { type: 'image/png' })],
+          value: [new h.window.File(['image'], 'picture.png', { type: 'image/png' })],
           configurable: true,
         });
-        files.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-      };
-      upload();
-      assert.equal(host.querySelector('[data-compose-send]').disabled, true);
-      assert.equal(host.querySelector('[data-compose-draft]').disabled, true);
-      host.querySelector('[data-compose-send]').click();
-      assert.equal(submits, 0);
-      host.querySelector('[data-compose-cancel]').click();
-      finishUpload([
-        { id: 51, size: 5, name: 'picture.png', kind: 'image', url: '/api/post/attachments/51' },
-      ]);
-      await tick();
-      assert.deepEqual(cleanedAttachments, [51]);
-      assert.equal(host.querySelector('[data-post-compose]'), null);
-
-      // 发送过程中改去收件箱，旧提交成功回调不得抢回寄件箱。
-      host.querySelector('[data-post-tab="letters"]').click();
-      host.querySelector('[data-post-new]').click();
-      await tick();
-      host.querySelector('[data-compose-recipient]').value = '4';
-      host.querySelector('[data-compose-track="local:3"]').click();
-      host.querySelector('[data-compose-send]').click();
-      assert.equal(submits, 1);
-      host.querySelector('[data-post-tab="inbox"]').click();
-      finishSubmit(letter({ direction: 'out' }));
-      await tick();
-      assert.equal(
-        host.querySelector('[data-post-tab="inbox"]').getAttribute('aria-current'),
-        'page',
-      );
-
-      host.querySelector('[data-post-tab="settings"]').click();
-      await tick();
-      assert.equal(host.querySelector('[data-post-setting="emailDigest"]'), null);
-      const setting = host.querySelector('[data-post-setting="notifyInApp"]');
-      setting.checked = false;
-      setting.form.dispatchEvent(
-        new dom.window.Event('submit', { bubbles: true, cancelable: true }),
-      );
-      await tick();
-      assert.equal(host.querySelector('[data-post-unread]').parentElement.hidden, true);
-    } finally {
-      page?.destroy();
-      dom.window.close();
-      for (const [key, value] of Object.entries(originals)) {
-        if (value === undefined) delete global[key];
-        else global[key] = value;
-      }
-    }
+        await h.React.act(async () => {
+          files.dispatchEvent(new h.window.Event('change', { bubbles: true }));
+        });
+        await h.flush();
+        assert.equal(h.require('[data-compose-send]').disabled, true);
+        assert.equal(h.require('[data-compose-draft]').disabled, true);
+        await h.click('[data-post-tab="inbox"]');
+        finishUpload([
+          {
+            id: 51,
+            size: 5,
+            name: 'picture.png',
+            kind: 'image',
+            mime: 'image/png',
+            url: '/api/post/attachments/51',
+          },
+        ]);
+        await h.flush();
+        assert.deepEqual(cleanedAttachments, [51]);
+        assert.equal(submits, 0);
+      },
+      { fetch: fetchStub },
+    );
   });
 });

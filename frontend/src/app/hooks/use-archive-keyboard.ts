@@ -28,6 +28,7 @@ export function useArchiveKeyboard({
   settings,
   user,
   footprint,
+  post,
   archive,
   inputRef,
   show,
@@ -165,10 +166,18 @@ export function useArchiveKeyboard({
         } else if (
           page === 'user'
             ? !user.current?.hasOpenDialog
-            : page === 'footprint' && !footprint.current?.hasOpenDialog
+            : page === 'footprint'
+              ? !footprint.current?.hasOpenDialog
+              : page === 'post' && !post.current?.hasOpenDialog
         ) {
           event.preventDefault();
-          const back = find(page === 'user' ? '[data-user-back]' : '[data-fp-back]');
+          const back = find(
+            page === 'user'
+              ? '[data-user-back]'
+              : page === 'post'
+                ? '[data-compose-cancel], [data-post-route-back], [data-detail-back]'
+                : '[data-fp-back]',
+          );
           if (route === 'userUpload') show('userUploads');
           else if (isAvailable(back)) back.click();
           else if (!back) {
@@ -279,5 +288,18 @@ export function useArchiveKeyboard({
       root.removeEventListener('click', rememberEntry, true);
       window.removeEventListener('keydown', keyboard);
     };
-  }, [page, route, show, scene, playerView, library, settings, user, footprint, archive, inputRef]);
+  }, [
+    page,
+    route,
+    show,
+    scene,
+    playerView,
+    library,
+    settings,
+    user,
+    footprint,
+    post,
+    archive,
+    inputRef,
+  ]);
 }

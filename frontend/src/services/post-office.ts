@@ -210,6 +210,13 @@ const STATUS_MESSAGES: Record<number, string> = {
   502: '网易云服务暂时不可用',
 };
 
+export function isPostOfficeAbort(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === 'AbortError' || error.message.toLowerCase().includes('abort'))
+  );
+}
+
 export function postOfficeErrorMessage(error: unknown, fallback: string): string {
   return error instanceof PostOfficeClientError ? error.message : fallback;
 }
@@ -227,13 +234,14 @@ export function createPostOfficeClient(fetcher: Fetcher = globalThis.fetch.bind(
   async function send(url: string, options?: RequestInit) {
     try {
       return await fetcher(url, { credentials: 'same-origin', cache: 'no-store', ...options });
-    } catch {
+    } catch (error) {
+      if (options?.signal?.aborted || isPostOfficeAbort(error)) throw error;
       throw new PostOfficeClientError('无法连接服务器，请稍后重试');
     }
   }
 
-  async function csrfHeaders(): Promise<Record<string, string>> {
-    const response = await send('/api/security/csrf-token');
+  async function csrfHeaders(signal?: AbortSignal): Promise<Record<string, string>> {
+    const response = await send('/api/security/csrf-token', signal ? { signal } : undefined);
     const body: unknown = await response.json().catch(() => null);
     const token = body && typeof body === 'object' && 'csrfToken' in body ? body.csrfToken : null;
     if (!response.ok || typeof token !== 'string' || !token)
@@ -255,14 +263,20 @@ export function createPostOfficeClient(fetcher: Fetcher = globalThis.fetch.bind(
     }
   }
 
-  async function request<T>(url: string, method = 'GET', body?: object): Promise<T> {
-    const headers: Record<string, string> = method === 'GET' ? {} : await csrfHeaders();
+  async function request<T>(
+    url: string,
+    method = 'GET',
+    body?: object,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const headers: Record<string, string> = method === 'GET' ? {} : await csrfHeaders(signal);
     if (body) headers['Content-Type'] = 'application/json';
     return readResponse(
       await send(url, {
         method,
         headers,
         ...(body ? { body: JSON.stringify(body) } : {}),
+        ...(signal ? { signal } : {}),
       }),
     );
   }
@@ -283,17 +297,25 @@ export function createPostOfficeClient(fetcher: Fetcher = globalThis.fetch.bind(
     });
 
   return {
-    overview: () => request<PostOverview>('/api/post/overview'),
-    uploadAttachments: async (files: File[]) => {
-      const headers = await csrfHeaders();
+    overview: (signal?: AbortSignal) =>
+      request<PostOverview>('/api/post/overview', 'GET', undefined, signal),
+    uploadAttachments: async (files: File[], signal?: AbortSignal) => {
+      const headers = await csrfHeaders(signal);
       const body = new FormData();
       for (const file of files) body.append('files', file);
-      const response = await send('/api/post/attachments', { method: 'POST', headers, body });
+      const response = await send('/api/post/attachments', {
+        method: 'POST',
+        headers,
+        body,
+        ...(signal ? { signal } : {}),
+      });
       return (await readResponse<{ attachments: PostAttachment[] }>(response)).attachments;
     },
-    removeAttachment: (id: number) =>
-      request<{ deleted: boolean }>(`/api/post/attachments/${id}`, 'DELETE'),
-    members: async () => (await request<{ members: PostMember[] }>('/api/post/members')).members,
+    removeAttachment: (id: number, signal?: AbortSignal) =>
+      request<{ deleted: boolean }>(`/api/post/attachments/${id}`, 'DELETE', undefined, signal),
+    members: async (signal?: AbortSignal) =>
+      (await request<{ members: PostMember[] }>('/api/post/members', 'GET', undefined, signal))
+        .members,
     inbox: (
       params: {
         cursor?: string;
@@ -302,57 +324,106 @@ export function createPostOfficeClient(fetcher: Fetcher = globalThis.fetch.bind(
         penPalId?: number;
         source?: string;
       } = {},
+      signal?: AbortSignal,
     ) =>
       request<{ letters: PostLetter[]; nextCursor: string | null; unread: number }>(
         `/api/post/inbox${pageQuery(params)}`,
+        'GET',
+        undefined,
+        signal,
       ),
-    outbox: (params: { cursor?: string; status?: string } = {}) =>
+    outbox: (params: { cursor?: string; status?: string } = {}, signal?: AbortSignal) =>
       request<{ letters: PostLetter[]; nextCursor: string | null; counts: Record<string, number> }>(
         `/api/post/outbox${queryString({ cursor: params.cursor, status: params.status })}`,
+        'GET',
+        undefined,
+        signal,
       ),
-    letter: async (id: number) =>
-      (await request<{ letter: PostLetter }>(`/api/post/letters/${id}`)).letter,
-    thread: (rootId: number) =>
+    letter: async (id: number, signal?: AbortSignal) =>
+      (await request<{ letter: PostLetter }>(`/api/post/letters/${id}`, 'GET', undefined, signal))
+        .letter,
+    thread: (rootId: number, signal?: AbortSignal) =>
       request<{ rootId: number; letters: PostLetter[]; length: number }>(
         `/api/post/threads/${rootId}`,
+        'GET',
+        undefined,
+        signal,
       ),
-    createLetter: async (input: LetterInput) =>
-      (await request<{ letter: PostLetter }>('/api/post/letters', 'POST', input)).letter,
-    updateLetter: async (id: number, input: LetterInput) =>
-      (await request<{ letter: PostLetter }>(`/api/post/letters/${id}`, 'PATCH', input)).letter,
-    deleteLetter: (id: number) =>
-      request<{ deleted: boolean; mode?: string }>(`/api/post/letters/${id}`, 'DELETE'),
-    markRead: (id: number) =>
+    createLetter: async (input: LetterInput, signal?: AbortSignal) =>
+      (await request<{ letter: PostLetter }>('/api/post/letters', 'POST', input, signal)).letter,
+    updateLetter: async (id: number, input: LetterInput, signal?: AbortSignal) =>
+      (await request<{ letter: PostLetter }>(`/api/post/letters/${id}`, 'PATCH', input, signal))
+        .letter,
+    deleteLetter: (id: number, signal?: AbortSignal) =>
+      request<{ deleted: boolean; mode?: string }>(
+        `/api/post/letters/${id}`,
+        'DELETE',
+        undefined,
+        signal,
+      ),
+    markRead: (id: number, signal?: AbortSignal) =>
       request<{ letter: PostLetter; stampsGained: string[] }>(
         `/api/post/letters/${id}/read`,
         'POST',
         {},
+        signal,
       ),
-    collection: () => request<PostCollection>('/api/post/collection'),
-    wall: (cursor?: string) =>
+    collection: (signal?: AbortSignal) =>
+      request<PostCollection>('/api/post/collection', 'GET', undefined, signal),
+    wall: (cursor?: string, signal?: AbortSignal) =>
       request<{ letters: PostLetter[]; nextCursor: string | null }>(
         `/api/post/wall${queryString({ cursor })}`,
+        'GET',
+        undefined,
+        signal,
       ),
-    penPals: async () => (await request<{ penPals: PenPal[] }>('/api/post/pen-pals')).penPals,
-    cities: async () => (await request<{ cities: PostCity[] }>('/api/post/cities')).cities,
-    penPalRoute: (userId: number) => request<PenPalRoute>(`/api/post/pen-pals/${userId}/route`),
-    search: (q: string, cursor?: string) =>
+    penPals: async (signal?: AbortSignal) =>
+      (await request<{ penPals: PenPal[] }>('/api/post/pen-pals', 'GET', undefined, signal))
+        .penPals,
+    cities: async (signal?: AbortSignal) =>
+      (await request<{ cities: PostCity[] }>('/api/post/cities', 'GET', undefined, signal)).cities,
+    penPalRoute: (userId: number, signal?: AbortSignal) =>
+      request<PenPalRoute>(`/api/post/pen-pals/${userId}/route`, 'GET', undefined, signal),
+    search: (q: string, cursor?: string, signal?: AbortSignal) =>
       request<{ letters: PostLetter[]; nextCursor: string | null }>(
         `/api/post/search${queryString({ q, cursor })}`,
+        'GET',
+        undefined,
+        signal,
       ),
-    trash: () => request<{ letters: PostLetter[]; retentionDays: number }>('/api/post/trash'),
-    restoreTrash: (id: number) =>
-      request<{ restored: boolean }>(`/api/post/trash/${id}/restore`, 'POST', {}),
-    purgeTrash: (id: number) => request<{ deleted: boolean }>(`/api/post/trash/${id}`, 'DELETE'),
-    settings: async () =>
-      (await request<{ settings: PostSettings }>('/api/post/settings')).settings,
-    saveSettings: async (settings: Partial<PostSettings>) =>
-      (await request<{ settings: PostSettings }>('/api/post/settings', 'PUT', settings)).settings,
-    blocks: async () => (await request<{ blocks: PostBlock[] }>('/api/post/blocks')).blocks,
-    block: (userId: number) =>
-      request<{ blocked: boolean; userId: number }>(`/api/post/blocks/${userId}`, 'PUT', {}),
-    unblock: (userId: number) =>
-      request<{ blocked: boolean; userId: number }>(`/api/post/blocks/${userId}`, 'DELETE'),
+    trash: (signal?: AbortSignal) =>
+      request<{ letters: PostLetter[]; retentionDays: number }>(
+        '/api/post/trash',
+        'GET',
+        undefined,
+        signal,
+      ),
+    restoreTrash: (id: number, signal?: AbortSignal) =>
+      request<{ restored: boolean }>(`/api/post/trash/${id}/restore`, 'POST', {}, signal),
+    purgeTrash: (id: number, signal?: AbortSignal) =>
+      request<{ deleted: boolean }>(`/api/post/trash/${id}`, 'DELETE', undefined, signal),
+    settings: async (signal?: AbortSignal) =>
+      (await request<{ settings: PostSettings }>('/api/post/settings', 'GET', undefined, signal))
+        .settings,
+    saveSettings: async (settings: Partial<PostSettings>, signal?: AbortSignal) =>
+      (await request<{ settings: PostSettings }>('/api/post/settings', 'PUT', settings, signal))
+        .settings,
+    blocks: async (signal?: AbortSignal) =>
+      (await request<{ blocks: PostBlock[] }>('/api/post/blocks', 'GET', undefined, signal)).blocks,
+    block: (userId: number, signal?: AbortSignal) =>
+      request<{ blocked: boolean; userId: number }>(
+        `/api/post/blocks/${userId}`,
+        'PUT',
+        {},
+        signal,
+      ),
+    unblock: (userId: number, signal?: AbortSignal) =>
+      request<{ blocked: boolean; userId: number }>(
+        `/api/post/blocks/${userId}`,
+        'DELETE',
+        undefined,
+        signal,
+      ),
   };
 }
 

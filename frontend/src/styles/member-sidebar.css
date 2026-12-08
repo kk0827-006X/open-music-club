@@ -1,6 +1,7 @@
 /* React Bits LineSidebar：保留官方线条/文字同相位距离衰减，不导入另一套主题。 */
 .user-page,
-.footprint-page {
+.footprint-page,
+.post-office-page {
   transition: none;
   background: radial-gradient(
     ellipse at 60% 16%,
@@ -134,7 +135,8 @@
 
 /* 外层保留页面过渡，内层只改变网格；右侧节点始终保留，不重挂载或遮挡。 */
 .user-page:has(> .sidebar-layout),
-.footprint-page:has(> .sidebar-layout) {
+.footprint-page:has(> .sidebar-layout),
+.post-office-page:has(> .sidebar-layout) {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 0;
@@ -151,11 +153,13 @@
   min-height: 0;
   transition: grid-template-columns 360ms cubic-bezier(0.22, 0.68, 0, 1);
 }
-.sidebar-layout--footprint {
+.sidebar-layout--footprint,
+.sidebar-layout--post {
   --sidebar-default: 23%;
 }
 .sidebar-layout > .user-sidebar,
-.sidebar-layout > .fp-sidebar {
+.sidebar-layout > .fp-sidebar,
+.sidebar-layout > .post-sidebar {
   border-right: 0;
   overflow: hidden;
   transition:
@@ -234,7 +238,8 @@
 .sidebar-layout[data-collapsed='true'] .sidebar-divider:hover .sidebar-divider-arrow {
   transform: translate(0, -50%);
 }
-.sidebar-layout--footprint > .fp-shell {
+.sidebar-layout--footprint > .fp-shell,
+.sidebar-layout--post > .post-shell {
   padding-left: clamp(20px, 4vw, 65px);
 }
 .sidebar-layout > :last-child {
@@ -242,43 +247,54 @@
   min-height: 0;
 }
 @media (max-width: 860px) {
-  .sidebar-layout--footprint {
+  .sidebar-layout--footprint,
+  .sidebar-layout--post {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     gap: 14px;
   }
-  .sidebar-layout--footprint > button.sidebar-divider:not(:disabled):not([aria-disabled='true']) {
+  .sidebar-layout--footprint > button.sidebar-divider:not(:disabled):not([aria-disabled='true']),
+  .sidebar-layout--post > button.sidebar-divider:not(:disabled):not([aria-disabled='true']) {
     display: none;
   }
-  .sidebar-layout--footprint > .fp-shell {
+  .sidebar-layout--footprint > .fp-shell,
+  .sidebar-layout--post > .post-shell {
     padding-left: 0;
   }
-  .sidebar-layout--footprint[data-collapsed] > aside {
+  .sidebar-layout--footprint[data-collapsed] > aside,
+  .sidebar-layout--post[data-collapsed] > aside {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
   }
-  .sidebar-layout--footprint[data-collapsed] {
+  .sidebar-layout--footprint[data-collapsed],
+  .sidebar-layout--post[data-collapsed] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sidebar-layout--footprint .member-line-sidebar {
+  .sidebar-layout--footprint .member-line-sidebar,
+  .sidebar-layout--post .member-line-sidebar {
     overflow: auto;
     padding: 0;
   }
-  .sidebar-layout--footprint .line-sidebar__list {
+  .sidebar-layout--footprint .line-sidebar__list,
+  .sidebar-layout--post .line-sidebar__list {
     flex-direction: row;
     width: max-content;
     gap: 18px;
     padding: 8px 4px;
   }
   .sidebar-layout--footprint .line-sidebar__marker,
-  .sidebar-layout--footprint .line-sidebar__item::after {
+  .sidebar-layout--footprint .line-sidebar__item::after,
+  .sidebar-layout--post .line-sidebar__marker,
+  .sidebar-layout--post .line-sidebar__item::after {
     display: none;
   }
-  .sidebar-layout--footprint .line-sidebar__label {
+  .sidebar-layout--footprint .line-sidebar__label,
+  .sidebar-layout--post .line-sidebar__label {
     transform: none;
   }
-  .sidebar-layout--footprint .line-sidebar__button::before {
+  .sidebar-layout--footprint .line-sidebar__button::before,
+  .sidebar-layout--post .line-sidebar__button::before {
     inset: 0;
   }
 }
