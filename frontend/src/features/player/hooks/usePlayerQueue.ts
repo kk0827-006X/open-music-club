@@ -116,12 +116,12 @@ export function usePlayerQueue({
 
   const play = useCallback((track: SearchItem) => player.play(track), [player]);
   const replaceAndPlay = useCallback(
-    async (tracks: readonly SearchItem[]) => {
+    async (tracks: readonly SearchItem[], label: '专辑' | '推荐' = '专辑') => {
       if (disposedRef.current || following()) return;
       const songs = tracks.filter((track) => track.kind === 'song');
       if (!songs.length) return;
       if (songs.length > 500) {
-        collectionNotice('专辑曲目超过播放队列 500 首上限');
+        collectionNotice(`${label}曲目超过播放队列 500 首上限`);
         return;
       }
       activeQueue().restore(songs);
@@ -130,7 +130,7 @@ export function usePlayerQueue({
       try {
         await player.play(songs[0]);
       } catch {
-        collectionNotice('专辑播放失败，请重新尝试播放。');
+        collectionNotice(`${label}播放失败，请重新尝试播放。`);
       }
     },
     [activeQueue, collectionNotice, commitQueue, player],

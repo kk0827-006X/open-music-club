@@ -65,7 +65,12 @@ test('从顶部导航进入档案墙，回车开专辑，逐层退出后给喜�
   await press(page, 'Enter');
   await expect(page).toHaveURL(/\/discover$/);
   await press(page, 'ArrowDown');
-  await expect(page.locator('[data-blind-box-draw]')).toBeFocused();
+  const recommend = page.getByRole('tab', { name: '推荐', exact: true });
+  const blindBox = page.getByRole('tab', { name: '音乐盲盒', exact: true });
+  await expect(recommend).toBeFocused();
+  await press(page, 'ArrowRight');
+  await expect(blindBox).toBeFocused();
+  await expect(page.locator('[data-blind-box-draw]')).toBeVisible();
   await press(page, 'Escape');
   await expect(nav(page, 'library')).toBeFocused();
 

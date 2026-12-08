@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import type {
   BlindBoxSummary,
   RankingEntry,
@@ -7,6 +7,7 @@ import type {
 import { FALLBACK_COVER, safeCoverUrl } from '../../shared/music.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
 import { Icon, IconButton } from '../../shared/react/ui.tsx';
+import { TabButtons } from '../../shared/react/TabButtons.tsx';
 import { formatStamp, twoDigits } from './display.ts';
 
 export type PanelTab = 'favorites' | 'ranking';
@@ -156,37 +157,18 @@ export function BlindBoxPanel({
   onPlay,
 }: PanelProps) {
   const id = useId();
-  const tabRefs = useRef<Partial<Record<PanelTab, HTMLButtonElement | null>>>({});
   return (
     <aside className="blind-box-panel" aria-label="盲盒收藏与榜单">
-      <div className="blind-box-tabs" role="tablist" aria-label="盲盒面板">
-        {TABS.map(([value, label]) => (
-          <button
-            key={value}
-            ref={(node) => {
-              tabRefs.current[value] = node;
-            }}
-            type="button"
-            role="tab"
-            id={`${id}-${value}`}
-            aria-controls={`${id}-panel`}
-            aria-selected={tab === value}
-            tabIndex={tab === value ? 0 : -1}
-            data-blind-box-tab={value}
-            onClick={() => onTab(value)}
-            onKeyDown={(event) => {
-              const direction = event.key;
-              if (direction !== 'ArrowLeft' && direction !== 'ArrowRight') return;
-              event.preventDefault();
-              const next = value === 'favorites' ? 'ranking' : 'favorites';
-              onTab(next);
-              tabRefs.current[next]?.focus();
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <TabButtons
+        id={id}
+        className="blind-box-tabs"
+        label="盲盒面板"
+        selected={tab}
+        options={TABS}
+        panelId={() => `${id}-panel`}
+        dataAttribute="data-blind-box-tab"
+        onSelect={onTab}
+      />
       <div
         className="blind-box-panel-content"
         role="tabpanel"

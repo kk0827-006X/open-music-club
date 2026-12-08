@@ -1,0 +1,54 @@
+.discover-workspace {
+  --discover-tabs-top: clamp(90px, 12vh, 112px);
+  --discover-content-top: calc(var(--discover-tabs-top) + 54px);
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: var(--paper);
+}
+
+.discover-mode-tabs {
+  position: absolute;
+  z-index: 26;
+  top: var(--discover-tabs-top);
+  left: 4%;
+  display: flex;
+  gap: 6px;
+}
+
+.discover-mode-tabs > button {
+  min-height: 38px;
+  padding: 0 14px;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.discover-mode-tabs > [aria-selected='true'] {
+  color: var(--on-action);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.discover-loading {
+  position: absolute;
+  top: var(--discover-content-top);
+  left: 4%;
+  color: var(--muted);
+}
+
+.discover-workspace .blind-box-page {
+  padding-top: var(--discover-content-top);
+}
+
+@media (max-width: 720px) {
+  .discover-workspace {
+    --discover-tabs-top: 126px;
+  }
+  .discover-mode-tabs,
+  .discover-loading {
+    left: 16px;
+  }
+}

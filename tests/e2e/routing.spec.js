@@ -53,7 +53,9 @@ async function prepare(page, authenticated = true) {
     else if (url.pathname === '/api/me/playlists') body = { playlists: [] };
     else if (url.pathname === '/api/me/likes') body = { tracks: [] };
     else if (url.pathname.startsWith('/api/me/likes/')) body = { liked: false };
-    else if (url.pathname === '/api/local/music') body = { tracks: [] };
+    else if (url.pathname === '/api/local/music') body = { success: true, tracks: [track] };
+    else if (url.pathname === '/api/me/recent-played') body = { tracks: [track] };
+    else if (url.pathname === '/api/netease/search') body = { code: 200, result: { songs: [] } };
     else if (url.pathname === '/api/me/blind-box/styles') body = { styles: [], total: 1 };
     else if (url.pathname === '/api/me/blind-box/boxes') body = { boxes: [], total: 0 };
     else if (url.pathname === '/api/me/blind-box/draw')
@@ -128,10 +130,20 @@ test('工作区和上传子路由支持直达、刷新、前进后退；切页�
   await page.locator('[data-nav="discover"]').click();
   await expect(page).toHaveURL(/\/discover$/);
   await expect(view(page)).toHaveAttribute('data-view', 'discover');
+  const recommend = page.getByRole('tab', { name: '推荐', exact: true });
+  const blindBox = page.getByRole('tab', { name: '音乐盲盒', exact: true });
+  await expect(recommend).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: '最近上传' })).toBeVisible();
+  await blindBox.click();
   const draw = page.getByRole('button', { name: '抽取', exact: true });
   await expect(draw).toBeVisible();
   await draw.click();
-  await expect(page.getByRole('button', { name: '播放 盲盒验收曲目' })).toBeVisible();
+  const result = page.getByRole('button', { name: '播放 盲盒验收曲目' });
+  await expect(result).toBeVisible();
+  await recommend.click();
+  await expect(result).toBeHidden();
+  await blindBox.click();
+  await expect(result).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__routingAudios[0]?.paused)).toBe(false);
   await page.locator('[data-nav="user"]').click();
   await expectPage(page, 'user');

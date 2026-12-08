@@ -216,7 +216,7 @@ export function useArchiveKeyboard({
             page === 'user'
               ? '[data-user-tab][aria-current="page"]'
               : page === 'discover'
-                ? '[data-blind-box-draw]'
+                ? '[data-discover-tab][aria-selected="true"]'
                 : '[data-fp-tab][aria-current="page"]',
           );
         const next = archivePage ? wall : sidebar();

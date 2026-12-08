@@ -55,6 +55,7 @@ async function mockWorkspace(
       body = { success: true, tracks: tracks.filter((item) => item.source === 'local') };
     else if (url.pathname.startsWith('/api/me/likes/')) body = { liked: false };
     else if (url.pathname === '/api/me/playlists') body = { playlists: [] };
+    else if (url.pathname === '/api/me/recent-played') body = { tracks: [] };
     else if (url.pathname === '/api/me/blind-box/styles')
       body = { styles: [], total: tracks.length };
     else if (url.pathname === '/api/me/blind-box/boxes') body = { boxes: [], total: 0 };
