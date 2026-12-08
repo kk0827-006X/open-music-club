@@ -1,4 +1,4 @@
-import { Icon } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import {
   formatDateTime,
   type PostCollection,
@@ -53,16 +53,16 @@ export function GalleryView({
                     {letter.recipient.nickname}
                   </span>
                   <span className="post-wall-actions">
-                    <button
-                      type="button"
+                    <IconButton
+                      icon="playerPlay"
+                      filled
                       className="post-ghost-button"
                       data-post-play={letter.id}
                       disabled={!letter.track?.playable}
                       onClick={() => onPlay(letter)}
                     >
-                      <Icon name="playerPlay" filled />
                       <span>播放</span>
-                    </button>
+                    </IconButton>
                     <button
                       type="button"
                       className="post-ghost-button"

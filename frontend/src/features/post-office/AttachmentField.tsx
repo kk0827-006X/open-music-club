@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
-import { Icon, IconButton } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import type { PostAttachment } from '../../services/post-office.ts';
 import { formatFileSize } from './helpers.ts';
 
@@ -43,15 +43,14 @@ export function AttachmentField({
           accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,application/zip,.docx"
           onChange={handleChange}
         />
-        <button
-          type="button"
+        <IconButton
+          icon="upload"
           className="post-ghost-button"
           disabled={busy || attachments.length >= 3}
           onClick={() => inputRef.current?.click()}
         >
-          <Icon name="upload" />
           <span>添加图片或文件</span>
-        </button>
+        </IconButton>
         {status.text && (
           <span
             className="post-field-hint"

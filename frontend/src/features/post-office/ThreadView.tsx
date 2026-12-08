@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Icon } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import { formatDateTime, type PostLetter } from '../../services/post-office.ts';
 
 export function ThreadView({
@@ -29,23 +29,27 @@ export function ThreadView({
   return (
     <article className="post-detail-letter post-thread">
       <header className="post-detail-head">
-        <button type="button" className="post-ghost-button" data-thread-back onClick={onClose}>
-          <Icon name="left" />
+        <IconButton
+          icon="left"
+          className="user-back post-back-button"
+          data-thread-back
+          onClick={onClose}
+        >
           <span>返回信件</span>
-        </button>
+        </IconButton>
         <strong>往来长卷</strong>
         <time>{thread.length} 封</time>
       </header>
       <div className="post-thread-actions">
-        <button
-          type="button"
+        <IconButton
+          icon="playerPlay"
+          filled
           className="post-primary-button"
           data-thread-play-all={rootId}
           onClick={() => onPlayAll(thread)}
         >
-          <Icon name="playerPlay" filled />
           <span>整卷连听</span>
-        </button>
+        </IconButton>
         <small>按时间顺序逐封解析，自动跳过不可播放的歌曲。</small>
       </div>
       <ol className="post-thread-list">

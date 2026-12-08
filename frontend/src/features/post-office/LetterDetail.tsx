@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon } from '../../shared/react/ui.tsx';
+import { Icon, IconButton } from '../../shared/react/ui.tsx';
 import {
   deliveryCountdown,
   formatDateTime,
@@ -76,10 +76,14 @@ export function LetterDetail({
   return (
     <article className={`post-detail-letter ${stationeryClass(letter)}`}>
       <header className="post-detail-head">
-        <button type="button" className="post-ghost-button" data-detail-back onClick={onBack}>
-          <Icon name="left" />
+        <IconButton
+          icon="left"
+          className="user-back post-back-button"
+          data-detail-back
+          onClick={onBack}
+        >
           <span>返回列表</span>
-        </button>
+        </IconButton>
         <span className="post-letter-status" data-status={letter.status}>
           {statusText(letter.status)}
         </span>
@@ -137,8 +141,10 @@ export function LetterDetail({
                 </a>
               ) : (
                 <a key={item.id} className="post-detail-file" href={item.url} download={item.name}>
-                  <span aria-hidden="true">▤</span>
-                  <span>
+                  <span className="post-detail-file-icon" aria-hidden="true">
+                    ▤
+                  </span>
+                  <span className="post-detail-file-copy">
                     <strong>{item.name}</strong>
                     <small>{formatFileSize(item.size)}</small>
                   </span>
@@ -164,26 +170,25 @@ export function LetterDetail({
         <div className="post-detail-actions">
           {letter.track && (
             <>
-              <button
-                type="button"
+              <IconButton
+                icon="playerPlay"
+                filled
                 className="post-primary-button"
                 data-detail-play={letter.id}
                 disabled={!letter.track.playable}
                 onClick={() => onPlay(letter)}
               >
-                <Icon name="playerPlay" filled />
                 <span>播放这首歌</span>
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <IconButton
+                icon="plus"
                 className="post-ghost-button"
                 data-detail-enqueue={letter.id}
                 disabled={!letter.track.playable}
                 onClick={() => onEnqueue(letter)}
               >
-                <Icon name="plus" />
                 <span>加入队列</span>
-              </button>
+              </IconButton>
             </>
           )}
           {letter.permissions.reply && (

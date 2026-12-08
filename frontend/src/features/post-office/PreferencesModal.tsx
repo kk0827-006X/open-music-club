@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal } from '../../shared/react/ui.tsx';
+import { Modal, ModalAction } from '../../shared/react/ui.tsx';
 import SquishSwitch from '../../shared/react/react-bits/SquishSwitch.tsx';
 import {
   formatDate,
@@ -41,15 +41,13 @@ export function PreferencesModal({
       busy={busy}
       onClose={onClose}
       closeButton={{ label: '关闭邮局偏好', marker: 'data-post-prefs-close' }}
-      className="post-modal post-prefs-modal"
+      className="user-create-dialog post-prefs-dialog"
       data-post-prefs-modal
       aria-labelledby="post-prefs-title"
+      aria-describedby="post-prefs-description"
     >
-      <header className="post-modal-head">
-        <p className="post-section-eyebrow">PREFERENCES / 收信偏好</p>
-        <h3 id="post-prefs-title">提醒与拒收名单</h3>
-        <small>拒收只拦截新的投递，不会删除已有历史信件。</small>
-      </header>
+      <h2 id="post-prefs-title">提醒与拒收名单</h2>
+      <p id="post-prefs-description">拒收只拦截新的投递，不会删除已有历史信件。</p>
 
       <div className="post-prefs-row">
         <div>
@@ -134,6 +132,12 @@ export function PreferencesModal({
           {status.text}
         </p>
       )}
+
+      <div className="user-dialog-actions">
+        <ModalAction variant="confirm" disabled={busy} onClick={onClose}>
+          完成
+        </ModalAction>
+      </div>
     </Modal>
   );
 }

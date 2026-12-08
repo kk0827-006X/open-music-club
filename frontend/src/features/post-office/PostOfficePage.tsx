@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { CollapsibleSidebarLayout } from '../../shared/react/CollapsibleSidebarLayout.tsx';
 import LineSidebar from '../../shared/react/LineSidebar.tsx';
 import { usePageMotion, useSectionTransition } from '../../shared/react/page-transitions.ts';
-import { Icon, IconButton } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import { createPostOfficeClient, type PostLetter } from '../../services/post-office.ts';
 import { ComposeView } from './ComposeView.tsx';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.tsx';
@@ -202,15 +202,14 @@ export const PostOfficePage = forwardRef<PostOfficePageHandle, PostOfficePagePro
                       <span>偏好</span>
                     </IconButton>
                   )}
-                  <button
-                    type="button"
+                  <IconButton
+                    icon="plus"
                     className="post-primary-button"
                     data-post-new
                     onClick={() => openCompose({})}
                   >
-                    <Icon name="plus" />
                     <span>写一封信</span>
-                  </button>
+                  </IconButton>
                 </div>
               )}
             </header>

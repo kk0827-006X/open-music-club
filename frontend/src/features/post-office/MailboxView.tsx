@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { Icon } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import type { PostLetter } from '../../services/post-office.ts';
 import { LetterCard } from './LetterParts.tsx';
 import type { MailboxDirection } from './types.ts';
@@ -131,9 +131,7 @@ export function MailboxView({
                 value={searchDraft}
                 onChange={(event) => onChangeSearchDraft(event.target.value)}
               />
-              <button type="submit" aria-label="提交检索">
-                <Icon name="search" />
-              </button>
+              <IconButton icon="search" type="submit" aria-label="提交检索" />
             </form>
             <select
               data-post-filter

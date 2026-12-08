@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Icon } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import {
   NOTE_MAX_LENGTH,
   postOfficeErrorMessage,
@@ -201,16 +201,15 @@ export function ComposeView({
   return (
     <section className="post-compose" data-post-compose aria-label="撰写信件" aria-busy={busy}>
       <header className="post-compose-head">
-        <button
-          type="button"
-          className="post-ghost-button"
+        <IconButton
+          icon="left"
+          className="user-back post-back-button"
           data-compose-cancel
           disabled={busy}
           onClick={onCancel}
         >
-          <Icon name="left" />
           <span>返回</span>
-        </button>
+        </IconButton>
         <div className="post-compose-actions">
           <button
             type="button"

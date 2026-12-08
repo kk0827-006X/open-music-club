@@ -6,6 +6,9 @@
 .archive-nav button[data-nav='post']:focus-visible {
   color: var(--color-accent-01);
 }
+.album-archive[data-view='post'] {
+  overflow: clip;
+}
 .album-archive[data-view='post'] .archive-brand {
   top: 19px;
 }
@@ -34,7 +37,7 @@
   grid-template-columns: minmax(175px, 23%) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: clamp(20px, 4vw, 65px);
-  overflow: hidden;
+  overflow: clip;
   padding: clamp(104px, 13vh, 134px) 4% 104px;
   color: var(--ink);
 }
@@ -145,11 +148,16 @@
   color: var(--danger);
 }
 
-/* 共享按钮与表单控件 */
+/* 共享按钮与表单控件：对齐全站克制边线与交互反馈 */
 .post-office-page button:disabled,
-.post-modal button:disabled {
+.post-prefs-dialog button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.post-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .post-primary-button,
 .post-ghost-button,
@@ -158,9 +166,10 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
+  min-height: 32px;
+  padding: 6px 13px;
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: 2px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -377,13 +386,15 @@
 .post-block-add select,
 .post-field select {
   height: 32px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: var(--paper);
+  border-radius: 2px;
+  background-color: var(--paper);
   color: var(--ink);
   font: inherit;
   font-size: 0.66rem;
+  line-height: 30px;
+  vertical-align: middle;
 }
 .post-letter-list {
   flex: 1;
@@ -648,6 +659,29 @@
   height: 110px;
   border-radius: 6px;
   object-fit: cover;
+}
+.post-detail-file-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hairline) 45%, transparent);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.post-detail-file-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.post-detail-file-copy strong {
+  font-size: 0.66rem;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .post-detail-file small,
 .post-detail-image small {
@@ -1341,36 +1375,15 @@
   flex-shrink: 0;
 }
 
-/* 偏好与确认弹窗（复用全站 Modal） */
-dialog.post-modal {
+/* 偏好弹窗内部布局（外框、遮罩与操作栏完全复用全站 user-create-dialog / ModalAction） */
+.post-prefs-dialog {
   width: min(480px, calc(100vw - 32px));
-  padding: 24px 26px;
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  background: var(--paper);
-  color: var(--ink);
 }
-dialog.post-modal::backdrop {
-  background: color-mix(in srgb, var(--ink) 36%, transparent);
+.post-prefs-dialog h2 {
+  font-size: 1.4rem;
 }
-.post-modal-head {
-  margin-bottom: 18px;
-  padding-right: 36px;
-}
-.post-modal-head h3 {
-  margin: 4px 0 4px;
-  font-size: 1rem;
-  font-weight: 650;
-}
-.post-modal-head small {
-  color: var(--muted);
-  font-size: 0.64rem;
-}
-.post-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 14px;
-  margin-top: 12px;
+.post-prefs-dialog > p {
+  margin-bottom: 16px;
 }
 .post-prefs-row {
   display: flex;
@@ -1429,9 +1442,11 @@ dialog.post-modal::backdrop {
   align-items: center;
   gap: 8px;
 }
-.post-block-add select {
+.post-prefs-dialog .post-block-add select {
   flex: 1;
+  width: auto;
   min-width: 0;
+  height: 32px;
 }
 
 @media (max-width: 960px) {

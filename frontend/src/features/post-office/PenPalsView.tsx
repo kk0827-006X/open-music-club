@@ -1,4 +1,4 @@
-import { Icon } from '../../shared/react/ui.tsx';
+import { IconButton } from '../../shared/react/ui.tsx';
 import {
   formatDate,
   type PenPal,
@@ -74,15 +74,14 @@ export function PenPalsView({
             <h3>与 {route.penPal.nickname} 的连线</h3>
             <small>每寄出一封信，这条航线上就多飞过一次；里程按两座城市的球面距离累加。</small>
           </div>
-          <button
-            type="button"
-            className="post-ghost-button"
+          <IconButton
+            icon="left"
+            className="user-back post-back-button"
             data-post-route-back
             onClick={onBackFromRoute}
           >
-            <Icon name="left" />
             <span>返回档案</span>
-          </button>
+          </IconButton>
         </header>
 
         {cityBar}
