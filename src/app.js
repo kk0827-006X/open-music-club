@@ -20,6 +20,7 @@ const { createAccessLifecycleService } = require('./services/accessLifecycle.ser
 const { createLocalMusicConfig } = require('./config/localMusic');
 const { createLocalMusicRouter } = require('./routes/localMusic.routes');
 const { createPersonalLibraryRouter } = require('./routes/personalLibrary.routes');
+const { createBlindBoxRouter } = require('./routes/blindBox.routes');
 const { createUserProfileRouter } = require('./routes/userProfile.routes');
 const { createAccountClosureRouter } = require('./routes/accountClosure.routes');
 const { createFootprintRouter } = require('./routes/footprint.routes');
@@ -194,7 +195,10 @@ function createApp({
     ...(rateLimiters ? [rateLimiters.footprint] : []),
     createFootprintRouter({ database }),
   );
-  if (rateLimiters) app.put('/api/me/avatar', requireLogin, rateLimiters.upload);
+  if (rateLimiters) {
+    app.put('/api/me/avatar', requireLogin, rateLimiters.upload);
+    app.post('/api/me/blind-box/draw', requireLogin, rateLimiters.netease);
+  }
   app.use(
     '/api/avatar-studio',
     requireLogin,
@@ -226,6 +230,7 @@ function createApp({
     }),
     createUserProfileRouter(database),
     createPersonalLibraryRouter({ database, neteaseService }),
+    createBlindBoxRouter({ database, neteaseService }),
   );
   if (rateLimiters) {
     app.post('/api/local/music', rateLimiters.upload);
@@ -267,7 +272,7 @@ function createApp({
       error?.type === 'entity.parse.failed' &&
       (listeningRoomsRequest ||
         requestPath === '/api/me/account' ||
-        ['/api/footprint', '/api/me/friends'].some(
+        ['/api/footprint', '/api/me/friends', '/api/me/blind-box'].some(
           (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
         ));
     const status = payloadTooLarge ? 413 : invalidJson ? 400 : 500;

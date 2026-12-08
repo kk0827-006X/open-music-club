@@ -84,6 +84,7 @@
   cursor: default;
 }
 .archive-nav button[data-nav='library'],
+.archive-nav button[data-nav='discover'],
 .archive-nav button[data-nav='search'],
 .archive-nav button[data-nav='user'] {
   cursor: pointer;

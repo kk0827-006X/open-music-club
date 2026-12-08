@@ -740,6 +740,26 @@
   --fp-ms-source-18: rgba(183, 121, 34, 0.25);
 }
 :root {
+  /* 盲盒占位封面配色在各主题下保持一致。 */
+  --blind-box-cover-1:
+    radial-gradient(circle at 70% 26%, rgba(255, 250, 240, 0.5), transparent 44%),
+    linear-gradient(135deg, #d9b8ab, #c39a92 62%, #ad837e);
+  --blind-box-cover-2:
+    radial-gradient(circle at 30% 70%, rgba(255, 250, 240, 0.45), transparent 46%),
+    linear-gradient(135deg, #b7c4d1, #96a9bb 64%, #7f93a6);
+  --blind-box-cover-3: linear-gradient(135deg, #c2cdb4, #9fb294 62%, #86997c);
+  --blind-box-cover-4:
+    radial-gradient(circle at 62% 62%, rgba(255, 250, 240, 0.45), transparent 50%),
+    linear-gradient(135deg, #cfc0cd, #ab9aad 64%, #908197);
+  --blind-box-cover-5:
+    radial-gradient(circle at 38% 26%, rgba(255, 251, 243, 0.5), transparent 46%),
+    linear-gradient(135deg, #e3d1bd, #cdb498 66%, #b49c7f);
+  --blind-box-cover-6: linear-gradient(135deg, #d6a9a2, #bd8d87 62%, #a37671);
+  --blind-box-cover-7:
+    radial-gradient(circle at 64% 34%, rgba(255, 251, 243, 0.45), transparent 44%),
+    linear-gradient(135deg, #cdc4ab, #b1a68c 64%, #978c72);
+  --blind-box-cover-8: linear-gradient(135deg, #b2c1bc, #90a5a0 62%, #7b908b);
+
   background: var(--paper);
   color: var(--ink);
 }

@@ -1,0 +1,98 @@
+/* 盲盒工作区沿用站点主题和页面过渡。 */
+.album-archive[data-view='discover'] .archive-brand {
+  top: 19px;
+}
+.album-archive[data-view='discover'] .archive-brand h1 {
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+.album-archive[data-view='discover'] .archive-brand > p {
+  margin-top: 2px;
+  font-size: 0.43rem;
+}
+.album-archive[data-view='discover'] .archive-brand > small {
+  display: none;
+}
+.album-archive[data-view='discover']
+  :is(.album-wave-stage, .archive-selection-copy, .archive-callout, .archive-switcher) {
+  opacity: 0;
+  pointer-events: none;
+}
+.blind-box-page {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 30%);
+  grid-template-rows: repeat(4, auto);
+  align-content: start;
+  gap: 12px clamp(18px, 3.2vw, 54px);
+  overflow: auto;
+  padding: clamp(90px, 12vh, 112px) 4% 120px;
+  background:
+    radial-gradient(ellipse at 60% 16%, var(--color-surface-04), transparent 63%), var(--paper);
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 260ms ease,
+    transform 260ms ease;
+}
+.blind-box-page[hidden] {
+  display: none;
+}
+.blind-box-page[data-active='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+.blind-box-heading {
+  grid-column: 1;
+  grid-row: 1;
+}
+.blind-box-heading h2 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.6rem);
+  line-height: 1.15;
+}
+
+/* 封面轨道与结果卡共用低饱和色板。 */
+.blind-box-tone-g1 {
+  background: var(--blind-box-cover-1);
+}
+.blind-box-tone-g2 {
+  background: var(--blind-box-cover-2);
+}
+.blind-box-tone-g3 {
+  background: var(--blind-box-cover-3);
+}
+.blind-box-tone-g4 {
+  background: var(--blind-box-cover-4);
+}
+.blind-box-tone-g5 {
+  background: var(--blind-box-cover-5);
+}
+.blind-box-tone-g6 {
+  background: var(--blind-box-cover-6);
+}
+.blind-box-tone-g7 {
+  background: var(--blind-box-cover-7);
+}
+.blind-box-tone-g8 {
+  background: var(--blind-box-cover-8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blind-box-page {
+    transition: none;
+  }
+}
+@media (max-width: 900px) {
+  .blind-box-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto);
+  }
+}
+@media (max-width: 720px) {
+  .blind-box-page {
+    padding: 126px 16px 132px;
+  }
+}

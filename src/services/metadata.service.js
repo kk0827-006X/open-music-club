@@ -16,6 +16,7 @@ async function readMusicMetadata(filePath) {
     title: common.title || '',
     artist: common.artist || common.albumartist || '',
     album: common.album || '',
+    genre: Array.isArray(common.genre) ? common.genre[0] : '',
     durationMs: Number.isFinite(format.duration)
       ? Math.max(0, Math.round(format.duration * 1000))
       : 0,

@@ -54,6 +54,31 @@ async function prepare(page, authenticated = true) {
     else if (url.pathname === '/api/me/likes') body = { tracks: [] };
     else if (url.pathname.startsWith('/api/me/likes/')) body = { liked: false };
     else if (url.pathname === '/api/local/music') body = { tracks: [] };
+    else if (url.pathname === '/api/me/blind-box/styles') body = { styles: [], total: 1 };
+    else if (url.pathname === '/api/me/blind-box/boxes') body = { boxes: [], total: 0 };
+    else if (url.pathname === '/api/me/blind-box/draw')
+      body = {
+        success: true,
+        box: {
+          id: 1,
+          style: 'all',
+          styleLabel: '全部',
+          trackCount: 1,
+          favorited: false,
+          createdAt: '2026-12-08 00:00:00',
+          tracks: [
+            {
+              ...track,
+              key: track.trackKey,
+              artist: '隔离歌手',
+              album: '验收',
+              title: '盲盒验收曲目',
+              style: 'other',
+              styleLabel: '综合',
+            },
+          ],
+        },
+      };
     else if (url.pathname === '/api/footprint/timeline')
       body = { events: [], total: 0, timezoneOffsetMinutes: 480 };
     else if (url.pathname.includes('/album')) body = { code: 200, songs: [] };
@@ -99,6 +124,14 @@ test('工作区和上传子路由支持直达、刷新、前进后退；切页�
   await page.mouse.move(700, 998);
   await page.locator('[data-player-queue-toggle]').click();
   await page.locator('[data-player-queue-panel] [data-queue-play]').click();
+  await expect.poll(() => page.evaluate(() => window.__routingAudios[0]?.paused)).toBe(false);
+  await page.locator('[data-nav="discover"]').click();
+  await expect(page).toHaveURL(/\/discover$/);
+  await expect(view(page)).toHaveAttribute('data-view', 'discover');
+  const draw = page.getByRole('button', { name: '抽取', exact: true });
+  await expect(draw).toBeVisible();
+  await draw.click();
+  await expect(page.getByRole('button', { name: '播放 盲盒验收曲目' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__routingAudios[0]?.paused)).toBe(false);
   await page.locator('[data-nav="user"]').click();
   await expectPage(page, 'user');

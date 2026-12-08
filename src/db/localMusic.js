@@ -42,8 +42,9 @@ function createMusic(database, music) {
         mime_type,
         file_size,
         duration_ms,
-        uploader_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        uploader_id,
+        genre
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       music.title,
@@ -59,6 +60,7 @@ function createMusic(database, music) {
       music.fileSize,
       music.durationMs,
       music.uploaderId,
+      music.genre ?? null,
     );
   return findMusicById(database, result.lastInsertRowid);
 }

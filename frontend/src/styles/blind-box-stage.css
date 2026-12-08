@@ -1,0 +1,270 @@
+/* 轨道封面与抽取按钮只在盲盒内使用。 */
+.blind-box-stage {
+  position: relative;
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 10px clamp(12px, 1.6vw, 20px) 4px;
+  overflow: hidden;
+}
+.blind-box-stage-head {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--color-text-43);
+  font-size: 0.52rem;
+  letter-spacing: 0.22em;
+}
+.blind-box-stage-head b {
+  color: var(--color-text-33);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+}
+
+.blind-box-orbit {
+  position: relative;
+  z-index: 1;
+  height: clamp(240px, 37vh, 390px);
+  margin: 2px 0 0;
+}
+.blind-box-orbit-cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  border-radius: 18px;
+  box-shadow:
+    0 10px 22px var(--color-shadow-07),
+    inset 0 1px 0 color-mix(in srgb, var(--player-ambient-ink) 50%, transparent);
+  will-change: transform, filter, opacity;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* 封面上的圆形母题 */
+.blind-box-orbit-cover::before {
+  content: '';
+  position: absolute;
+  inset: 20% 24% 32% 16%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--player-ambient-ink) 50%, transparent),
+    color-mix(in srgb, var(--player-ambient-ink) 12%, transparent) 60%,
+    transparent 64%
+  );
+}
+.blind-box-orbit-cover::after {
+  content: '';
+  position: absolute;
+  inset: 44% 48% 26% 22%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 46% 40%,
+    color-mix(in srgb, var(--player-ambient-base) 35%, transparent),
+    color-mix(in srgb, var(--player-ambient-base) 10%, transparent) 70%,
+    transparent
+  );
+  mix-blend-mode: multiply;
+}
+
+/* 抽中聚焦：封面从轨道位置拉到正中央 */
+.blind-box-focus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 60;
+  width: 196px;
+  margin: -98px 0 0 -98px;
+  animation: blind-box-focus-pull 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  pointer-events: none;
+}
+.blind-box-focus img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 16px;
+  box-shadow: 0 16px 34px var(--color-shadow-15);
+  background: var(--color-surface-27);
+}
+.blind-box-focus p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0 0;
+  color: var(--color-text-33);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.blind-box-focus p span {
+  color: var(--color-text-43);
+  font-size: 0.55rem;
+}
+@keyframes blind-box-focus-pull {
+  from {
+    opacity: 0;
+    transform: scale(0.42) translateY(-10px);
+    filter: blur(9px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: none;
+  }
+}
+
+.blind-box-draw {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  width: clamp(92px, 13vw, 110px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-border-24);
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(
+    circle at 34% 30%,
+    var(--color-surface-29),
+    var(--color-surface-24) 72%
+  );
+  color: var(--color-text-33);
+  box-shadow:
+    0 0 0 6px var(--color-shadow-06),
+    0 12px 28px var(--color-shadow-07);
+  transition:
+    opacity 260ms ease,
+    box-shadow 260ms ease,
+    transform 260ms ease;
+}
+.blind-box-draw span {
+  font-size: 0.9rem;
+  letter-spacing: 0.28em;
+  margin-left: 0.28em;
+}
+.blind-box-draw:hover {
+  transform: translate(-50%, -50%) scale(1.045);
+  box-shadow:
+    0 0 0 6px var(--color-shadow-03),
+    0 14px 32px color-mix(in srgb, var(--amber) 22%, transparent),
+    0 12px 28px var(--color-shadow-07);
+}
+.blind-box-draw:disabled {
+  cursor: progress;
+  transform: translate(-50%, -50%);
+}
+/* 聚焦时按钮让位给封面 */
+.blind-box-stage.is-focusing .blind-box-draw {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.blind-box-stage-foot {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--color-border-27);
+}
+.blind-box-count {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--color-text-41);
+  font-size: 0.62rem;
+}
+.blind-box-count > span:last-child {
+  margin-left: 3px;
+}
+.blind-box-count button {
+  min-width: 27px;
+  height: 27px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-33);
+  background: transparent;
+  color: var(--color-text-41);
+  font-size: 0.62rem;
+  cursor: pointer;
+}
+.blind-box-count button[aria-pressed='true'] {
+  border-color: var(--color-action-06);
+  background: var(--color-action-06);
+  color: var(--color-inverse-03);
+}
+.blind-box-count button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+.blind-box-hint {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--color-text-43);
+  font-size: 0.6rem;
+  line-height: 1.6;
+  text-align: right;
+  letter-spacing: 0.03em;
+}
+.blind-box-inline-link {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-34);
+  background: transparent;
+  color: var(--color-accent-10);
+  font-size: 0.6rem;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blind-box-focus {
+    animation: none;
+  }
+  .blind-box-draw {
+    transition: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .blind-box-stage {
+    padding: 12px 12px 9px;
+  }
+  .blind-box-orbit {
+    height: 220px;
+  }
+  .blind-box-orbit-cover {
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+  }
+  .blind-box-focus {
+    width: 150px;
+    margin: -75px 0 0 -75px;
+  }
+  .blind-box-stage-foot {
+    margin-top: 20px;
+    padding-top: 14px;
+  }
+  .blind-box-hint {
+    text-align: left;
+  }
+}

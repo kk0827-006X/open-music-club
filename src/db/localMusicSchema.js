@@ -15,7 +15,8 @@ function uploadedMusicTable(tableName) {
     duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
     uploader_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     download_count INTEGER NOT NULL DEFAULT 0 CHECK (download_count >= 0),
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    genre TEXT
   );`;
 }
 
@@ -25,6 +26,12 @@ const uploadedMusicIndexes = `
 `;
 
 function migrateUploadedMusicOwnership(db) {
+  db.transaction(() => {
+    if (!db.pragma('table_info(uploaded_music)').some((column) => column.name === 'genre')) {
+      db.exec('ALTER TABLE uploaded_music ADD COLUMN genre TEXT');
+    }
+  }).immediate();
+
   if (
     !db.pragma('table_info(uploaded_music)').find((column) => column.name === 'uploader_id')
       ?.notnull
@@ -41,9 +48,9 @@ function migrateUploadedMusicOwnership(db) {
       db.exec(`${uploadedMusicTable('uploaded_music_new')}
         INSERT INTO uploaded_music_new (
           id, title, artist, album, original_filename, stored_filename, file_path, cover_filename,
-          cover_path, cover_mime_type, mime_type, file_size, duration_ms, uploader_id, download_count, created_at
+          cover_path, cover_mime_type, mime_type, file_size, duration_ms, uploader_id, download_count, created_at, genre
         ) SELECT id, title, artist, album, original_filename, stored_filename, file_path, cover_filename,
-          cover_path, cover_mime_type, mime_type, file_size, duration_ms, uploader_id, download_count, created_at
+          cover_path, cover_mime_type, mime_type, file_size, duration_ms, uploader_id, download_count, created_at, genre
           FROM uploaded_music;
         DROP TABLE uploaded_music;
         ALTER TABLE uploaded_music_new RENAME TO uploaded_music;

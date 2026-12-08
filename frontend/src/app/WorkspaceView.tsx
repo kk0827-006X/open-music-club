@@ -26,8 +26,10 @@ const UploadMusicForm = lazy(() => import('../features/upload/UploadMusicForm.ts
 const UserPage = lazy(() => import('../features/user/UserPage.tsx'));
 const AvatarStudio = lazy(() => import('../features/avatar/AvatarStudio.tsx'));
 const FootprintPage = lazy(() => import('../features/footprint/FootprintPage.tsx'));
+const BlindBoxPage = lazy(() => import('../features/blind-box/BlindBoxPage.tsx'));
 const tabs = [
   ['library', '音乐库', 'library'],
+  ['discover', '发现', 'discover'],
   ['search', '搜索', 'search'],
   ['footprint', '音乐足迹', 'route'],
   ['user', '用户', 'user'],
@@ -209,6 +211,16 @@ export function WorkspaceView({
                 changed={() => {
                   void playerCommands.syncLiked();
                 }}
+              />
+            )}
+          </div>
+          <div data-discover-host>
+            {visited.has('discover') && (
+              <BlindBoxPage
+                active={page === 'discover'}
+                play={playerCommands.play}
+                enqueue={playerCommands.enqueue}
+                onNavigateUpload={() => show('userUpload')}
               />
             )}
           </div>

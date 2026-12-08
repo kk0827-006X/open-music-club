@@ -164,10 +164,13 @@ export function useArchiveKeyboard({
         } else if (
           page === 'user'
             ? !user.current?.hasOpenDialog
-            : page === 'footprint' && !footprint.current?.hasOpenDialog
+            : page === 'discover' || (page === 'footprint' && !footprint.current?.hasOpenDialog)
         ) {
           event.preventDefault();
-          const back = find(page === 'user' ? '[data-user-back]' : '[data-fp-back]');
+          const back =
+            page === 'discover'
+              ? null
+              : find(page === 'user' ? '[data-user-back]' : '[data-fp-back]');
           if (route === 'userUpload') show('userUploads');
           else if (isAvailable(back)) back.click();
           else if (!back) {
@@ -212,7 +215,9 @@ export function useArchiveKeyboard({
           find(
             page === 'user'
               ? '[data-user-tab][aria-current="page"]'
-              : '[data-fp-tab][aria-current="page"]',
+              : page === 'discover'
+                ? '[data-blind-box-draw]'
+                : '[data-fp-tab][aria-current="page"]',
           );
         const next = archivePage ? wall : sidebar();
         if (focusControl(next)) {
