@@ -1056,6 +1056,10 @@ function createPostOfficeService({
           ...entry,
           nickname: hiddenIdentity ? '神秘笔友' : (profile?.nickname ?? '未知成员'),
           hiddenIdentity,
+          cityId:
+            entry.userId !== user.id && profile?.status === 'active'
+              ? (findCity(profile.city_id)?.id ?? null)
+              : null,
         };
       })
       .sort((left, right) => (right.lastAt ?? 0) - (left.lastAt ?? 0));

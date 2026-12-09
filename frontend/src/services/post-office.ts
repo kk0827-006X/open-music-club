@@ -92,6 +92,7 @@ export type PenPal = {
   firstAt: number | null;
   lastAt: number | null;
   hiddenIdentity: boolean;
+  cityId: string | null;
 };
 
 export type CollectionStamp = PostStamp & {
@@ -148,7 +149,7 @@ export type PenPalRouteLetter = {
   distanceKm: number;
 };
 
-// 笔友航线：城市、里程统计与最近往来，供 route-map.ts 画连接图。
+// 单位笔友的航线统计与最近往来。
 export type PenPalRoute = {
   penPal: { id: number; nickname: string };
   me: { city: PostCity | null };

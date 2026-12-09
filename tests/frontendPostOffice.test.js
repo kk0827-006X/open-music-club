@@ -219,7 +219,7 @@ describe('乐笺邮局前端', () => {
     assert.equal(fs.existsSync(frontend('post-office')), false);
   });
 
-  it('信件卡片自动转义用户输入，航线图支持两城连线与缺城提示', async () => {
+  it('信件卡片自动转义用户输入，航线图按城市合并来信并提示设置城市', async () => {
     await withReactHarness(async (h) => {
       const { LetterCard } = await load('features/post-office/LetterParts.tsx');
       const { RouteMap } = await load('features/post-office/RouteMap.tsx');
@@ -241,45 +241,29 @@ describe('乐笺邮局前端', () => {
       assert.equal(h.query('img[src="x"]'), null);
       assert.match(h.require('[data-letter-open="7"]').textContent, /匿名来信/);
 
-      const route = {
-        penPal: { id: 2, nickname: '收件人' },
-        me: { city: { id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 } },
-        penPalCity: { id: 'shanghai', name: '上海', country: '中国', lat: 31.23, lon: 121.47 },
-        missingCity: { me: false, penPal: false },
-        stats: { letters: 2, distanceKm: 2134, cities: 2, countries: 1, firstAt: 1, lastAt: 2 },
-        letters: [
-          {
-            id: 8,
-            direction: 'out',
-            note: '第二封',
-            trackTitle: '夜航',
-            trackArtist: '测试歌手',
-            deliverAt: 2,
-            distanceKm: 1067,
-          },
-          {
-            id: 7,
-            direction: 'in',
-            note: '第一封',
-            trackTitle: null,
-            trackArtist: null,
-            deliverAt: 1,
-            distanceKm: 1067,
-          },
-        ],
-      };
-      await h.render(h.React.createElement(RouteMap, { route }));
-      h.require('svg.post-route-map');
-      assert.equal(h.document.querySelectorAll('.post-route-arc').length, 2);
-      assert.match(h.require('svg.post-route-map').textContent, /北京/);
-      assert.match(h.require('svg.post-route-map').textContent, /上海/);
+      const cities = [
+        { id: 'beijing', name: '北京', country: '中国', lat: 39.9, lon: 116.4 },
+        { id: 'shanghai', name: '上海', country: '中国', lat: 31.23, lon: 121.47 },
+        { id: 'tokyo', name: '东京', country: '日本', lat: 35.68, lon: 139.69 },
+      ];
+      const penPals = [
+        { cityId: 'shanghai', sent: 2, received: 1 },
+        { cityId: 'shanghai', sent: 1, received: 2 },
+        { cityId: 'tokyo', sent: 1, received: 0 },
+        { cityId: 'beijing', sent: 0, received: 1 },
+        { cityId: null, sent: 1, received: 1 },
+        { cityId: 'tokyo', sent: 0, received: 3, hiddenIdentity: true },
+      ];
+      const props = { cityId: 'beijing', cities, penPals };
+      await h.render(h.React.createElement(RouteMap, props));
+      const map = h.require('svg.post-route-map');
+      assert.equal(map.querySelectorAll('[data-route-city]').length, 3);
+      assert.match(map.querySelector('[data-route-city="shanghai"]').textContent, /6 封/);
+      assert.match(map.querySelector('[data-route-city="tokyo"]').textContent, /1 封/);
+      assert.match(h.require('.post-route-summary').textContent, /3 条航线 · 8 封信/);
 
-      await h.render(
-        h.React.createElement(RouteMap, {
-          route: { ...route, me: { city: null }, missingCity: { me: true, penPal: false } },
-        }),
-      );
-      assert.match(h.require('.post-route-empty').textContent, /笔友档案/);
+      await h.render(h.React.createElement(RouteMap, { ...props, cityId: '' }));
+      assert.match(h.require('.post-route-empty').textContent, /所在城市/);
     });
   });
 

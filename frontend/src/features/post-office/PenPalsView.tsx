@@ -86,10 +86,6 @@ export function PenPalsView({
 
         {cityBar}
 
-        <div className="post-route-map-wrap">
-          <RouteMap route={route} />
-        </div>
-
         <div className="post-route-stats">
           <article>
             <b>{route.stats.distanceKm.toLocaleString('zh-CN')}</b>
@@ -152,11 +148,15 @@ export function PenPalsView({
         <div>
           <p className="post-section-eyebrow">PEN PALS / 往来档案</p>
           <h3>谁和谁互相寄过歌</h3>
-          <small>只统计，不揭示匿名寄件人；点开一位笔友可以查看航线和往来信件。</small>
+          <small>点开一位笔友可以查看里程和往来信件。</small>
         </div>
       </header>
 
       {cityBar}
+
+      {penPals.length > 0 && (cities.length > 0 || !cityId) && (
+        <RouteMap cityId={cityId} cities={cities} penPals={penPals} />
+      )}
 
       {penPals.length ? (
         <ul className="post-penpal-list">
@@ -183,7 +183,7 @@ export function PenPalsView({
                   </small>
                 </span>
                 <span className="post-penpal-action">
-                  {penPal.hiddenIdentity ? '身份未揭示' : '查看航线'}
+                  {penPal.hiddenIdentity ? '身份未揭示' : '查看往来'}
                 </span>
               </button>
             </li>

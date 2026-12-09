@@ -168,7 +168,7 @@ CASE WHEN status = 'scheduled' AND deliver_at <= :now THEN 'delivered' ELSE stat
 - 城市目录是静态配置（`src/config/cities.js`，约 80 个国内外城市），只存 `cityId` 到个人设置 JSON，不建表、不做 IP 定位。
 - 里程按两座城市的球面距离（haversine）计算，每封信记一段航程；统计口径为「往返次数 × 单程距离」。
 - 航线接口 `GET /api/post/pen-pals/:userId/route` 只返回与当前用户有关的信件；没有往来时返回 404，避免用 ID 探测陌生人。
-- 前端用离线 SVG 世界地图（Natural Earth 数据，等距圆柱投影）渲染：视野按两城距离自动缩放，节点为城市、弧线为信件，最新一封用 SVG SMIL 动画流动。
+- 笔友档案顶部用一张离线 SVG 世界地图（Natural Earth 数据，等距圆柱投影）展示已知城市间的航线。同一对城市的往来合并为一条线，悬停可看信件总数。单个笔友页面提供里程统计和往来信件。
 - 未设置城市时不画图，只提示去「设置」补齐；不阻塞任何收发信功能。
 
 ### 3.7 限额

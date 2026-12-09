@@ -823,17 +823,21 @@ describe('乐笺邮局 API', () => {
   });
 
   it('笔友档案合并收发关系，匿名来信只统计不揭示身份', async () => {
+    const saved = await senderAgent.put('/api/post/settings').send({ cityId: 'beijing' });
+    assert.equal(saved.status, 200, saved.text);
     await createLetter({ anonymous: true });
     const penPals = await recipientAgent.get('/api/post/pen-pals');
     assert.equal(penPals.status, 200);
     assert.equal(penPals.body.penPals.length, 1);
     assert.equal(penPals.body.penPals[0].hiddenIdentity, true);
     assert.equal(penPals.body.penPals[0].userId, null);
+    assert.equal(penPals.body.penPals[0].cityId, null);
     assert.equal((await recipientAgent.get(`/api/post/pen-pals/${sender.id}/route`)).status, 404);
     assert.equal(penPals.body.penPals[0].nickname, '神秘笔友');
     assert.equal(penPals.body.penPals[0].anonymousReceived, 1);
 
     const senderView = await senderAgent.get('/api/post/pen-pals');
+    assert.equal(senderView.status, 200, senderView.text);
     assert.equal(senderView.body.penPals[0].nickname, '收件人');
     assert.equal(senderView.body.penPals[0].sent, 1);
   });
@@ -918,6 +922,10 @@ describe('乐笺邮局 API', () => {
 
     await createLetter({ note: '航线一' });
     await createLetter({ note: '航线二' });
+    const penPals = await senderAgent.get('/api/post/pen-pals');
+    assert.equal(penPals.status, 200, penPals.text);
+    assert.equal(penPals.body.penPals[0].cityId, 'shanghai');
+    assert.equal(penPals.body.penPals[0].sent, 2);
     const route = await senderAgent.get(`/api/post/pen-pals/${recipient.id}/route`);
     assert.equal(route.status, 200, route.text);
     assert.equal(route.body.stats.letters, 2);

@@ -271,7 +271,13 @@ function listUsersByIds(database, ids) {
   if (ids.length === 0) return [];
   const placeholders = ids.map(() => '?').join(',');
   return database
-    .prepare(`SELECT id, nickname FROM users WHERE id IN (${placeholders})`)
+    .prepare(
+      `SELECT u.id, u.nickname, u.status,
+              CASE WHEN json_valid(s.settings_json)
+                   THEN json_extract(s.settings_json, '$.cityId') END AS city_id
+       FROM users u LEFT JOIN post_user_settings s ON s.user_id = u.id
+       WHERE u.id IN (${placeholders})`,
+    )
     .all(...ids);
 }
 

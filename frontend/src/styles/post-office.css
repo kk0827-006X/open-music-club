@@ -1304,6 +1304,7 @@ dialog.post-wall-dialog[data-modal][open] {
   font-size: 0.64rem;
 }
 .post-route-map-wrap {
+  margin: 0 0 16px;
   border: 1px solid var(--color-line-01);
   border-radius: 14px;
   overflow: hidden;
@@ -1313,7 +1314,13 @@ dialog.post-wall-dialog[data-modal][open] {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 320px;
+  max-height: 440px;
+}
+.post-route-summary {
+  padding: 10px 14px;
+  border-top: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .post-route-ocean {
   fill: color-mix(in srgb, var(--paper) 88%, var(--ink));
@@ -1331,11 +1338,7 @@ dialog.post-wall-dialog[data-modal][open] {
   fill: none;
   stroke: color-mix(in srgb, var(--amber) 65%, var(--ink));
   stroke-width: 1.5;
-  stroke-dasharray: 4 4;
-}
-.post-route-arc.is-latest {
-  stroke: var(--amber);
-  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
 }
 .post-route-halo {
   fill: color-mix(in srgb, var(--amber) 22%, transparent);
@@ -1345,7 +1348,10 @@ dialog.post-wall-dialog[data-modal][open] {
 }
 .post-route-label {
   fill: var(--ink);
-  font-size: 11px;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 15px;
   font-weight: 600;
 }
 .post-route-empty {
@@ -1353,10 +1359,6 @@ dialog.post-wall-dialog[data-modal][open] {
   color: var(--muted);
   font-size: 0.68rem;
   line-height: 1.7;
-}
-.post-route-empty p,
-.post-route-empty ul {
-  margin: 0 0 6px;
 }
 .post-route-stats {
   display: grid;

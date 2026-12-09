@@ -197,6 +197,26 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await inbox.keyboard.press('Escape');
     await expect(postcard).toBeHidden();
     await expect(wall.getByText('邮票、信纸与邮戳')).toHaveCount(0);
+
+    for (const [api, cityId] of [
+      [page.request, 'beijing'],
+      [inbox.request, 'shanghai'],
+    ]) {
+      const saved = await api.put('/api/post/settings', {
+        headers: await secureHeaders(api),
+        data: { cityId },
+      });
+      expect(saved.status()).toBe(200);
+    }
+    await inbox.getByRole('button', { name: /笔友档案/ }).click();
+    const map = inbox.getByRole('img', { name: '笔友航线总览' });
+    await expect(map).toHaveCount(1);
+    await expect(map.locator('[data-route-city]')).toHaveCount(1);
+    await expect(map.locator('[data-route-city="beijing"] title')).toHaveText('上海 ↔ 北京 · 2 封');
+    await expect(inbox.getByText('1 条航线 · 2 封信')).toBeVisible();
+    await inbox.getByRole('button', { name: /查看往来/ }).click();
+    await expect(inbox.getByRole('button', { name: '查看往来信件' })).toBeVisible();
+    await expect(map).toHaveCount(0);
   } finally {
     await recipient.close();
   }
