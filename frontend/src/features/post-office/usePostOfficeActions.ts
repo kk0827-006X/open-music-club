@@ -6,7 +6,6 @@ import {
   type LetterInput,
   type PenPalRoute,
   type PostBlock,
-  type PostCollection,
   type PostLetter,
   type PostMember,
   type PostOfficeClient,
@@ -37,7 +36,6 @@ export function usePostOfficeActions({
   setLetters,
   setSelectedLetter,
   setThread,
-  setCollection,
   setBlocks,
   setMembers,
   setPrefsOpen,
@@ -66,7 +64,6 @@ export function usePostOfficeActions({
   setLetters: Dispatch<SetStateAction<PostLetter[]>>;
   setSelectedLetter: Dispatch<SetStateAction<PostLetter | null>>;
   setThread: Dispatch<SetStateAction<PostLetter[] | null>>;
-  setCollection: Dispatch<SetStateAction<PostCollection | null>>;
   setBlocks: Dispatch<SetStateAction<PostBlock[]>>;
   setMembers: Dispatch<SetStateAction<PostMember[]>>;
   setPrefsOpen: Dispatch<SetStateAction<boolean>>;
@@ -95,7 +92,6 @@ export function usePostOfficeActions({
         if (controller.signal.aborted) return;
         item = result.letter;
         gained = result.stampsGained;
-        setCollection(null);
         void refreshOverview();
       }
       setSelectedLetter(item);

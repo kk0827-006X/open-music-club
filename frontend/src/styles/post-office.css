@@ -1019,8 +1019,8 @@
   font-size: 0.64rem;
 }
 
-/* 明信片墙、收藏册、笔友档案、回收站 */
-.post-gallery,
+/* 明信片墙、笔友档案、回收站 */
+.post-wall,
 .post-penpals,
 .post-route,
 .post-trash {
@@ -1057,105 +1057,156 @@
   font-size: 0.68rem;
   font-weight: 600;
 }
-.post-wall-grid {
+.post-wall-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
-}
-.post-wall-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--color-line-01);
-  border-radius: 14px;
-  background: var(--color-surface-07);
-}
-.post-wall-card header,
-.post-wall-card footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.58rem;
-}
-.post-wall-note {
-  margin: 0;
-  font-size: 0.74rem;
-  line-height: 1.7;
-  white-space: pre-wrap;
-}
-.post-wall-actions,
-.post-wall-marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.post-collection {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline);
-}
-.post-collection-stats {
-  display: flex;
-  gap: 16px;
-}
-.post-collection-stats span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.post-collection-stats b {
-  font-size: 1rem;
-  font-weight: 650;
-}
-.post-collection-stamps,
-.post-collection-stationery,
-.post-collection-postmarks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.post-collection-stamps li,
-.post-collection-stationery li,
-.post-collection-postmarks li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--color-line-01);
-  border-radius: 10px;
+.post-wall-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(4px, 2vw, 18px);
+  padding-inline-end: clamp(6px, 2vw, 16px);
+  border-block-end: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.post-wall-card:focus-within,
+.post-wall-card:hover {
   background: var(--color-surface-07);
-  font-size: 0.64rem;
 }
-.post-collection-stamps li.is-locked,
-.post-collection-stationery li.is-locked {
-  opacity: 0.55;
+.post-wall-open {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: clamp(9px, 2.5vw, 20px);
+  padding: 12px clamp(4px, 2vw, 16px);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
 }
-.post-collection-stamps b,
-.post-collection-postmarks b {
-  font-size: 1.15rem;
-  color: var(--amber);
-}
-.post-collection-stamps small,
-.post-collection-stationery small,
-.post-collection-postmarks small {
-  color: var(--muted);
-  font-size: 0.52rem;
-  letter-spacing: 0.08em;
-}
-.post-stationery-swatch {
+.post-wall-open img {
   display: block;
-  height: 28px;
+  width: clamp(44px, 8vw, 72px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 9px;
+  background: var(--color-surface-07);
+}
+.post-wall-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.post-wall-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(0.78rem, 2vw, 1rem);
+  font-weight: 600;
+}
+.post-wall-copy small,
+.post-wall-number {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+.post-wall-number {
+  margin: 0;
+}
+.post-wall .post-wall-play {
+  min-width: 44px;
+  min-height: 44px;
+}
+.post-wall :is(.post-wall-open, .post-wall-play, .post-wall-message):focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+dialog.post-wall-dialog[data-modal] {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(500px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+dialog.post-wall-dialog[data-modal][open] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+.post-wall-dialog::backdrop {
+  background: transparent;
+}
+.post-wall-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop-user);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+.post-wall-sheet {
+  position: relative;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
   border: 1px solid var(--hairline);
-  border-radius: 6px;
+  border-radius: 22px;
   background: var(--paper);
+  box-shadow: 0 25px 70px var(--color-shadow-15);
+  transform-origin: top left;
+}
+.post-wall-hero {
+  display: block;
+  width: 100%;
+  height: clamp(150px, 36dvh, 320px);
+  object-fit: cover;
+  background: var(--color-surface-07);
+  transform-origin: top left;
+}
+.post-wall-sheet-body {
+  outline: none;
+  padding: clamp(16px, 4vw, 24px);
+}
+.post-wall-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.post-wall-dialog-head > div {
+  min-width: 0;
+}
+.post-wall-dialog-head h2 {
+  margin: 0 0 4px;
+  font-size: clamp(0.98rem, 3vw, 1.3rem);
+  overflow-wrap: anywhere;
+}
+.post-wall-message {
+  max-height: min(32dvh, 256px);
+  margin-block-start: 14px;
+  padding: 12px 0;
+  overflow: auto;
+}
+.post-wall-message p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.post-wall-message + .post-ghost-button {
+  margin-block-start: 6px;
 }
 
 /* 信纸变量：全部基于全站主题变量混合，无硬编码色值 */
@@ -1176,9 +1227,6 @@
 }
 .stationery-starlight {
   --post-sheet-tint: color-mix(in srgb, var(--color-accent-11) 50%, var(--paper));
-}
-.post-collection-stationery li .post-stationery-swatch {
-  background: var(--post-sheet-tint, var(--paper));
 }
 
 /* 笔友档案、城市条与航线图 */

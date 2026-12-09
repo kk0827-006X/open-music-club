@@ -40,8 +40,10 @@ async function sendTrack(page, { title, note, source }) {
   await composer.getByRole('button', { name: '寄出', exact: true }).click();
   const response = await sent;
   expect(response.status()).toBe(201);
-  expect((await response.json()).letter.track.source).toBe(source);
+  const { letter } = await response.json();
+  expect(letter.track.source).toBe(source);
   await expect(composer).toBeHidden();
+  return letter.id;
 }
 
 async function readAndPlay(page, { title, note, mediaUrl }) {
@@ -114,7 +116,7 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await expect(page.locator('.post-office-page .sidebar-divider')).toBeVisible();
     await expect(page.locator('[data-post-tab]')).toHaveCount(4);
 
-    await sendTrack(page, localLetter);
+    const postcardId = await sendTrack(page, localLetter);
     await sendTrack(page, neteaseLetter);
     await expect(page.locator('[data-mailbox-box="out"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -122,6 +124,79 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await inbox.goto('/post');
     await readAndPlay(inbox, localLetter);
     await readAndPlay(inbox, neteaseLetter);
+
+    // 双方同意后，窄屏可展开明信片，关闭后焦点回到列表。
+    for (const [api, data] of [
+      [page.request, { pubSenderOk: true }],
+      [inbox.request, { pubRecipientOk: true }],
+    ]) {
+      const consent = await api.patch(`/api/post/letters/${postcardId}`, {
+        headers: await secureHeaders(api),
+        data,
+      });
+      expect(consent.status()).toBe(200);
+    }
+    await inbox.setViewportSize({ width: 390, height: 720 });
+    await inbox.getByRole('button', { name: /明信片/ }).click();
+    const open = inbox.locator(`[data-post-card-open="${postcardId}"]`);
+    const wall = inbox.getByRole('region', { name: '明信片墙' });
+    await expect(open).toContainText(`NO.${String(postcardId).padStart(4, '0')}`);
+    await expect(wall.getByText(localLetter.note)).toHaveCount(0);
+    const listPlay = wall.getByRole('button', { name: `播放 ${localLetter.title}` });
+    await expect(listPlay.locator('[data-ui-icon="play"]')).toHaveCount(1);
+    await expect(listPlay).toHaveText('▶');
+    await inbox.emulateMedia({ reducedMotion: 'no-preference' });
+    const sheet = inbox.locator('[data-post-wall-sheet]');
+    await open.focus();
+    await inbox.keyboard.press('Enter');
+    const postcard = inbox.getByRole('dialog');
+    await expect(postcard).toBeVisible();
+    await expect(postcard.getByText(localLetter.note)).toBeVisible();
+    await expect(postcard.locator('[data-modal-close]')).toHaveCount(0);
+    const dialogPlay = postcard.getByRole('button', { name: `播放 ${localLetter.title}` });
+    await expect(dialogPlay.locator('[data-ui-icon="play"]')).toHaveCount(1);
+    await expect(dialogPlay).toHaveText('▶');
+    await expect
+      .poll(() =>
+        sheet.evaluate((element) =>
+          element
+            .getAnimations()
+            .some((animation) =>
+              animation.effect?.getKeyframes().some((frame) => frame.transform?.includes('scale(')),
+            ),
+        ),
+      )
+      .toBe(true);
+    await sheet.evaluate((element) =>
+      Promise.all(element.getAnimations().map((animation) => animation.finished)).then(() => {}),
+    );
+    const expandedHeight = await sheet.evaluate(
+      (element) => element.getBoundingClientRect().height,
+    );
+    await inbox.mouse.click(2, 2);
+    // 遮罩与卡片需要在同一帧退场，不能等弹窗卸载才隐藏遮罩。
+    await expect
+      .poll(() =>
+        sheet.evaluate((element, height) => {
+          const backdrop = element.parentElement.querySelector('.post-wall-backdrop');
+          const opacity = Number(getComputedStyle(backdrop).opacity);
+          return opacity > 0 && opacity < 0.95 && element.getBoundingClientRect().height < height;
+        }, expandedHeight),
+      )
+      .toBe(true);
+    await expect(postcard).toBeHidden();
+    await expect(open).toBeFocused();
+    await open.click();
+    await inbox.keyboard.press('Escape');
+    await expect(postcard).toBeHidden();
+    await expect(open).toBeFocused();
+    await inbox.emulateMedia({ reducedMotion: 'reduce' });
+    await open.click();
+    await expect(postcard).toBeVisible();
+    expect(await sheet.evaluate((element) => element.getAnimations().length)).toBe(0);
+    await inbox.keyboard.press('Escape');
+    await expect(postcard).toBeHidden();
+    await expect(wall.getByText('邮票、信纸与邮戳')).toHaveCount(0);
   } finally {
     await recipient.close();
   }

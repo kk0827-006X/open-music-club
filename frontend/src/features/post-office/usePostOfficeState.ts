@@ -7,7 +7,6 @@ import {
   type PenPalRoute,
   type PostBlock,
   type PostCity,
-  type PostCollection,
   type PostLetter,
   type PostMember,
   type PostOfficeClient,
@@ -53,7 +52,6 @@ export function usePostOfficeState({
   const [thread, setThread] = useState<PostLetter[] | null>(null);
   const [wallLetters, setWallLetters] = useState<PostLetter[]>([]);
   const [wallCursor, setWallCursor] = useState<string | null>(null);
-  const [collection, setCollection] = useState<PostCollection | null>(null);
   const [penPals, setPenPals] = useState<PenPal[]>([]);
   const [route, setRoute] = useState<PenPalRoute | null>(null);
   const [trashLetters, setTrashLetters] = useState<PostLetter[]>([]);
@@ -76,8 +74,6 @@ export function usePostOfficeState({
   const requestRef = useRef<AbortController | null>(null);
   const citiesLoadedRef = useRef(false);
   const profileLoadedRef = useRef(false);
-  const collectionRef = useRef<PostCollection | null>(null);
-  collectionRef.current = collection;
 
   const refreshWallCovers = useCallback(async (letters: PostLetter[], signal: AbortSignal) => {
     const missing = letters.flatMap((letter) => {
@@ -195,14 +191,10 @@ export function usePostOfficeState({
           setOverview((prev) => (prev ? { ...prev, outbox: page.counts } : prev));
         }
       } else if (section === 'gallery') {
-        const [wall, col] = await Promise.all([
-          api.wall(undefined, signal),
-          collectionRef.current ? Promise.resolve(collectionRef.current) : api.collection(signal),
-        ]);
+        const wall = await api.wall(undefined, signal);
         if (signal.aborted) return;
         setWallLetters(wall.letters);
         setWallCursor(wall.nextCursor);
-        setCollection(col);
         void refreshWallCovers(wall.letters, signal);
       } else if (section === 'penpals') {
         const [items, nextSettings, nextCities] = await Promise.all([
@@ -311,7 +303,6 @@ export function usePostOfficeState({
     setLetters,
     setSelectedLetter,
     setThread,
-    setCollection,
     setBlocks,
     setMembers,
     setPrefsOpen,
@@ -349,7 +340,6 @@ export function usePostOfficeState({
     setThread,
     wallLetters,
     wallCursor,
-    collection,
     penPals,
     route,
     setRoute,

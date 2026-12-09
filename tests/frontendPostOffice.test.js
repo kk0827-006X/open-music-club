@@ -549,15 +549,15 @@ describe('乐笺邮局前端', () => {
         assert.equal(h.query('[data-post-unread]'), null);
         await h.click('[data-post-prefs-close]');
 
-        // 切到明信片页：保留收藏册，且仍只有右上角唯一写信入口
+        // 明信片只在展开后展示正文，播放独立操作。
         await h.click('[data-post-tab="gallery"]');
-        assert.ok(calls.includes('collection'));
+        assert.equal(calls.includes('collection'), false);
         assert.match(h.require('[data-post-content]').textContent, /明信片墙/);
         await h.flush();
         assert.deepEqual(coverCalls, ['/api/netease/song/detail?ids=12']);
         assert.deepEqual(
-          [...h.document.querySelectorAll('.post-wall-card [data-post-track] img')].map((image) =>
-            image.getAttribute('src'),
+          [...h.document.querySelectorAll('.post-wall-card [data-post-card-open] img')].map(
+            (image) => image.getAttribute('src'),
           ),
           [
             '/api/local/music/3/cover',
@@ -565,7 +565,24 @@ describe('乐笺邮局前端', () => {
             'https://p1.music.126.net/post-cover.jpg',
           ],
         );
-        assert.match(h.require('[data-post-content]').textContent, /收藏册/);
+        assert.doesNotMatch(h.require('[data-post-content]').textContent, /邮票、信纸与邮戳/);
+        const postcard = h.require('[data-post-card-open="7"]');
+        assert.match(postcard.textContent, /寄件人 → 收件人/);
+        assert.match(postcard.textContent, /NO.0007/);
+        assert.doesNotMatch(h.require('[data-post-content]').textContent, /今晚想把这支曲子寄给你/);
+        await h.click('[data-post-play="7"]');
+        assert.equal(played, 2);
+        assert.equal(h.require('[data-post-wall-dialog]').open, false);
+        await h.click('[data-post-card-open="7"]');
+        const wallDialog = h.require('[data-post-wall-dialog]');
+        assert.equal(wallDialog.open, true);
+        assert.match(wallDialog.textContent, /今晚想把这支曲子寄给你/);
+        assert.equal(wallDialog.querySelector('[data-modal-close]'), null);
+        assert.ok(wallDialog.querySelector('button[aria-label="播放 夜航"] [data-ui-icon="play"]'));
+        await h.React.act(async () => {
+          wallDialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+        });
+        assert.equal(wallDialog.open, false);
         assert.equal(h.document.querySelectorAll('[data-post-new]').length, 1);
 
         // 快速切换笔友档案 -> 回收站：旧请求被中止，不会覆盖新视图

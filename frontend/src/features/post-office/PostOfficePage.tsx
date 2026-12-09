@@ -310,7 +310,7 @@ export const PostOfficePage = forwardRef<PostOfficePageHandle, PostOfficePagePro
                 <GalleryView
                   letters={state.wallLetters}
                   hasMore={Boolean(state.wallCursor)}
-                  collection={state.collection}
+                  active={active}
                   loading={state.loading}
                   status={state.wallStatus}
                   onPlay={(letter) => void state.playLetter(letter, 'wall')}

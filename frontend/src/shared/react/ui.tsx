@@ -114,7 +114,7 @@ export function Brand({ statistics = false }: { statistics?: boolean }) {
 type ModalProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'onClose'> & {
   open: boolean;
   busy?: boolean;
-  closeButton?: { label: string; marker?: `data-${string}` };
+  closeButton?: false | { label: string; marker?: `data-${string}` };
   onClose(): void;
   onAfterClose?(): void;
   children: ReactNode;
@@ -180,14 +180,16 @@ export function Modal({
       }}
     >
       {!open && present ? lastOpenChildren.current : children}
-      <IconButton
-        {...(closeButton?.marker ? { [closeButton.marker]: true } : {})}
-        data-modal-close
-        icon="close"
-        aria-label={closeButton?.label ?? '关闭弹窗'}
-        disabled={busy}
-        onClick={requestClose}
-      />
+      {closeButton !== false && (
+        <IconButton
+          {...(closeButton?.marker ? { [closeButton.marker]: true } : {})}
+          data-modal-close
+          icon="close"
+          aria-label={closeButton?.label ?? '关闭弹窗'}
+          disabled={busy}
+          onClick={requestClose}
+        />
+      )}
     </dialog>
   );
 }
