@@ -13,11 +13,24 @@ type SearchBody = {
   more?: boolean;
 };
 
+export function filterLocalSongs(items: SearchItem[], query: string): SearchItem[] {
+  const term = query.trim().toLocaleLowerCase();
+  return items.filter(
+    (item) =>
+      item.source === 'local' &&
+      item.kind === 'song' &&
+      [item.title, item.artist, item.album].some((value) =>
+        value.toLocaleLowerCase().includes(term),
+      ),
+  );
+}
+
 // 每次提交拥有独立游标；仅将歌曲送入结果，不混用本地与网易云来源标识。
 export function createSongSearch(
   query: string,
   fetcher: SearchFetcher = window.fetch.bind(window),
   signal?: AbortSignal,
+  source?: 'netease',
 ) {
   const size = 30;
   let offset = 0,
@@ -54,18 +67,11 @@ export function createSongSearch(
     async next() {
       if (!initialized) {
         const [local, artist, album] = await Promise.all([
-          safe(fetchLocalSearchItems(fetcher, signal), [], '本地'),
+          source === 'netease' ? [] : safe(fetchLocalSearchItems(fetcher, signal), [], '本地'),
           safe(request(searchUrl(100, 1)), null, '歌手'),
           safe(request(searchUrl(10, 1)), null, '专辑'),
         ]);
-        const needle = query.trim().toLocaleLowerCase();
-        buffered = local.filter(
-          (item) =>
-            item.kind === 'song' &&
-            [item.title, item.artist, item.album].some((value) =>
-              value.toLocaleLowerCase().includes(needle),
-            ),
-        );
+        buffered = filterLocalSongs(local, query);
         const artistMatch = toNeteaseSearchItems(artist, 'artist')[0];
         artistId = artistMatch?.sourceId ?? '';
         artistMore = Boolean(artistId);

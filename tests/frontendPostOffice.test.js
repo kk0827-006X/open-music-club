@@ -346,6 +346,17 @@ describe('乐笺邮局前端', () => {
     let finishMore;
     let moreSignal;
     let currentSettings = { notifyInApp: true, cityId: null };
+    const onlineLetter = letter({
+      id: 17,
+      track: {
+        ...letter().track,
+        key: 'netease:12',
+        source: 'netease',
+        sourceId: '12',
+        coverUrl: null,
+      },
+    });
+    const coverCalls = [];
     const readLetter = letter({
       status: 'read',
       readAt: 1_760_000_100_000,
@@ -412,7 +423,10 @@ describe('乐笺邮局前端', () => {
       thread: async () => ({ rootId: 7, letters: [letter()], length: 1 }),
       updateLetter: async () => letter(),
       deleteLetter: async () => ({ deleted: true }),
-      wall: async () => ({ letters: [], nextCursor: null }),
+      wall: async () => ({
+        letters: [letter(), onlineLetter, { ...onlineLetter, id: 18 }],
+        nextCursor: null,
+      }),
       penPals: (signal) => {
         penPalSignal = signal;
         return new Promise((resolve) => {
@@ -446,28 +460,41 @@ describe('乐笺邮局前端', () => {
       search: async () => ({ letters: [], nextCursor: null }),
     };
 
-    const fetchStub = async (url) => ({
-      ok: true,
-      status: 200,
-      json: async () =>
-        url === '/api/local/music'
-          ? {
-              success: true,
-              tracks: [
-                {
-                  id: 3,
-                  sourceId: '3',
-                  title: '夜航',
-                  artists: [{ name: '测试歌手' }],
-                  album: { name: '专辑' },
-                  durationMs: 1000,
-                  coverUrl: null,
-                  uploadedBy: { nickname: '好友小王' },
-                },
-              ],
-            }
-          : { csrfToken: 'token' },
-    });
+    const fetchStub = async (url) => {
+      if (url.startsWith('/api/netease/song/detail?')) {
+        coverCalls.push(url);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            code: 200,
+            songs: [{ id: 12, al: { picUrl: 'https://p1.music.126.net/post-cover.jpg' } }],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () =>
+          url === '/api/local/music'
+            ? {
+                success: true,
+                tracks: [
+                  {
+                    id: 3,
+                    sourceId: '3',
+                    title: '夜航',
+                    artists: [{ name: '测试歌手' }],
+                    album: { name: '专辑' },
+                    durationMs: 1000,
+                    coverUrl: null,
+                    uploadedBy: { nickname: '好友小王' },
+                  },
+                ],
+              }
+            : { csrfToken: 'token' },
+      };
+    };
 
     await withReactHarness(
       async (h) => {
@@ -526,6 +553,18 @@ describe('乐笺邮局前端', () => {
         await h.click('[data-post-tab="gallery"]');
         assert.ok(calls.includes('collection'));
         assert.match(h.require('[data-post-content]').textContent, /明信片墙/);
+        await h.flush();
+        assert.deepEqual(coverCalls, ['/api/netease/song/detail?ids=12']);
+        assert.deepEqual(
+          [...h.document.querySelectorAll('.post-wall-card [data-post-track] img')].map((image) =>
+            image.getAttribute('src'),
+          ),
+          [
+            '/api/local/music/3/cover',
+            'https://p1.music.126.net/post-cover.jpg',
+            'https://p1.music.126.net/post-cover.jpg',
+          ],
+        );
         assert.match(h.require('[data-post-content]').textContent, /收藏册/);
         assert.equal(h.document.querySelectorAll('[data-post-new]').length, 1);
 

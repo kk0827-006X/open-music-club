@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { IconButton } from '../../shared/react/ui.tsx';
 import {
   fetchLocalSearchItems,
   type SearchItem,
   type SearchSource,
 } from '../../services/music/search.ts';
-import { fetchNeteaseSearchItems, filterSearchItems } from './helpers.ts';
+import { createSongSearch, filterLocalSongs } from '../../services/music/song-search.ts';
 
 export interface SelectedTrack {
   key: string;
@@ -55,7 +55,6 @@ export function TrackPicker({
   const [neteaseLoading, setNeteaseLoading] = useState(false);
   const [localError, setLocalError] = useState('');
   const [neteaseError, setNeteaseError] = useState('');
-  const serialRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -83,19 +82,22 @@ export function TrackPicker({
       setNeteaseLoading(false);
       return;
     }
-    const serial = ++serialRef.current;
     const controller = new AbortController();
     setNeteaseLoading(true);
+    setNeteaseItems([]);
     setNeteaseError('');
     const timer = window.setTimeout(() => {
-      void fetchNeteaseSearchItems(term, 'song', undefined, controller.signal)
-        .then((items) => {
-          if (controller.signal.aborted || serial !== serialRef.current) return;
-          setNeteaseItems(selectableTracks(items));
+      const search = createSongSearch(term, undefined, controller.signal, 'netease');
+      void search
+        .next()
+        .then(({ items, warning }) => {
+          if (controller.signal.aborted) return;
+          setNeteaseItems(items);
+          setNeteaseError(warning);
           setNeteaseLoading(false);
         })
         .catch(() => {
-          if (controller.signal.aborted || serial !== serialRef.current) return;
+          if (controller.signal.aborted) return;
           setNeteaseItems([]);
           setNeteaseLoading(false);
           setNeteaseError('网易云搜索暂时不可用');
@@ -108,13 +110,7 @@ export function TrackPicker({
   }, [source, query]);
 
   const matches = useMemo(
-    () =>
-      filterSearchItems(
-        source === 'local' ? localItems : neteaseItems,
-        query,
-        source,
-        'song',
-      ).slice(0, 24),
+    () => (source === 'local' ? filterLocalSongs(localItems, query) : neteaseItems).slice(0, 24),
     [localItems, neteaseItems, query, source],
   );
 

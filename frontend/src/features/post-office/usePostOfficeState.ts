@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isPostOfficeAbort,
+  letterToSong,
   postOfficeErrorMessage,
   type PenPal,
   type PenPalRoute,
@@ -14,7 +15,8 @@ import {
   type PostSettings,
 } from '../../services/post-office.ts';
 import { useLatest } from '../../shared/react/hooks.ts';
-import type { SearchItem } from '../../shared/music.ts';
+import { FALLBACK_COVER, type SearchItem } from '../../shared/music.ts';
+import { completeNeteaseSongCovers } from '../../services/music/search.ts';
 import type { ComposeInitial, ConfirmDialogState, MailboxDirection, PostSection } from './types.ts';
 import { usePostOfficeActions } from './usePostOfficeActions.ts';
 
@@ -76,6 +78,35 @@ export function usePostOfficeState({
   const profileLoadedRef = useRef(false);
   const collectionRef = useRef<PostCollection | null>(null);
   collectionRef.current = collection;
+
+  const refreshWallCovers = useCallback(async (letters: PostLetter[], signal: AbortSignal) => {
+    const missing = letters.flatMap((letter) => {
+      if (letter.track?.source !== 'netease') return [];
+      const item = letterToSong(letter);
+      return item?.coverUrl === FALLBACK_COVER ? [item] : [];
+    });
+    if (!missing.length) return;
+    try {
+      const completed = await completeNeteaseSongCovers(missing, window.fetch.bind(window), signal);
+      if (signal.aborted) return;
+      const covers = new Map(
+        completed
+          .filter((item) => item.coverUrl !== FALLBACK_COVER)
+          .map((item) => [item.key, item.coverUrl]),
+      );
+      if (!covers.size) return;
+      setWallLetters((previous) =>
+        previous.map((letter) => {
+          const coverUrl = letter.track && covers.get(letter.track.key);
+          return coverUrl && letter.track
+            ? { ...letter, track: { ...letter.track, coverUrl } }
+            : letter;
+        }),
+      );
+    } catch {
+      // 切页或封面暂时不可用时，已显示的明信片仍可阅读和播放。
+    }
+  }, []);
 
   const refreshOverview = useCallback(
     async (signal?: AbortSignal) => {
@@ -172,6 +203,7 @@ export function usePostOfficeState({
         setWallLetters(wall.letters);
         setWallCursor(wall.nextCursor);
         setCollection(col);
+        void refreshWallCovers(wall.letters, signal);
       } else if (section === 'penpals') {
         const [items, nextSettings, nextCities] = await Promise.all([
           api.penPals(signal),
@@ -216,6 +248,7 @@ export function usePostOfficeState({
     composing,
     reloadTick,
     latest,
+    refreshWallCovers,
   ]);
 
   const loadMoreLetters = async () => {
@@ -251,6 +284,7 @@ export function usePostOfficeState({
       if (signal.aborted) return;
       setWallLetters((prev) => [...prev, ...page.letters]);
       setWallCursor(page.nextCursor);
+      void refreshWallCovers(page.letters, signal);
     } catch (error) {
       if (!signal.aborted && !isPostOfficeAbort(error))
         setWallStatus({ text: postOfficeErrorMessage(error, '明信片加载失败'), error: true });

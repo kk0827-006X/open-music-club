@@ -1,38 +1,4 @@
-import type { SearchItem, SearchKind, SearchSource } from '../../shared/music.ts';
-import { toNeteaseSearchItems } from '../../services/music/search.ts';
 import type { PostLetter } from '../../services/post-office.ts';
-
-export function filterSearchItems(
-  items: SearchItem[],
-  query: string,
-  source: SearchSource,
-  kind: SearchKind,
-): SearchItem[] {
-  const term = query.trim().toLocaleLowerCase();
-  return items.filter((item) => {
-    if (item.source !== source || item.kind !== kind) return false;
-    if (!term) return true;
-    return `${item.title} ${item.artist} ${item.album ?? ''}`.toLocaleLowerCase().includes(term);
-  });
-}
-
-export async function fetchNeteaseSearchItems(
-  keyword: string,
-  kind: SearchKind,
-  fetcher: typeof fetch = globalThis.fetch.bind(globalThis),
-  signal?: AbortSignal,
-): Promise<SearchItem[]> {
-  const type = kind === 'song' ? '1' : kind === 'album' ? '10' : '100';
-  const response = await fetcher(
-    `/api/netease/search?keywords=${encodeURIComponent(keyword)}&type=${type}`,
-    { credentials: 'same-origin', signal },
-  );
-  if (!response.ok) throw new Error('网易云搜索暂时不可用');
-  const result: unknown = await response.json();
-  if (!result || typeof result !== 'object' || !('code' in result) || result.code !== 200)
-    throw new Error('网易云搜索暂时不可用');
-  return toNeteaseSearchItems(result, kind);
-}
 
 export function formatFileSize(bytes: number): string {
   return bytes >= 1024 * 1024

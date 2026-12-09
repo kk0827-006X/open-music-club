@@ -128,6 +128,28 @@ it('统一搜索展开最匹配歌手与专辑，歌曲去重、来源分离并�
   assert.equal(second.hasMore, false);
   assert.equal(calls.filter((url) => url.includes('type=100')).length, 1);
 });
+it('仅搜索网易云时展开专辑歌曲，且不读取本地音乐', async () => {
+  const { createSongSearch } = await import('../frontend/src/services/music/song-search.ts');
+  const calls = [];
+  const fetcher = async (address) => {
+    calls.push(address);
+    const url = new URL(address, 'http://localhost');
+    const type = url.searchParams.get('type');
+    const body =
+      url.pathname === '/api/netease/album'
+        ? { code: 200, songs: [song(5)] }
+        : { code: 200, result: type === '10' ? { albums: [{ id: 20, name: '匹配的专辑' }] } : {} };
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const result = await createSongSearch('匹配的专辑', fetcher, undefined, 'netease').next();
+  assert.deepEqual(
+    result.items.map((item) => item.key),
+    ['netease:5'],
+  );
+  assert.equal(calls.includes('/api/local/music'), false);
+  assert.ok(calls.includes('/api/netease/album?id=20'));
+});
+
 it('搜索来源部分失败时保留其他来源，取消请求不会被当成空结果', async () => {
   const { createSongSearch } = await import('../frontend/src/services/music/song-search.ts');
   const controller = new AbortController();
