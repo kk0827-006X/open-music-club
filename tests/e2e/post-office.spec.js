@@ -214,8 +214,17 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await expect(map.locator('[data-route-city]')).toHaveCount(1);
     await expect(map.locator('[data-route-city="beijing"] title')).toHaveText('上海 ↔ 北京 · 2 封');
     await expect(inbox.getByText('1 条航线 · 2 封信')).toBeVisible();
+    const heading = inbox.locator('.post-penpals header');
+    const city = heading.getByRole('combobox', { name: '所在城市' });
+    const cityText = heading.locator('.post-city-control > span');
+    await expect(cityText).toHaveText('上海·中国');
+    await expect(inbox.getByText('仅用于笔友航线的里程统计，可随时修改')).toHaveCount(0);
+    await city.selectOption('hangzhou');
+    await expect(cityText).toHaveText('杭州·中国');
+    await expect(map.locator('[data-route-city="beijing"] title')).toHaveText('杭州 ↔ 北京 · 2 封');
     await inbox.getByRole('button', { name: /查看往来/ }).click();
     await expect(inbox.getByRole('button', { name: '查看往来信件' })).toBeVisible();
+    await expect(inbox.locator('.post-route header').getByRole('combobox')).toHaveValue('hangzhou');
     await expect(map).toHaveCount(0);
   } finally {
     await recipient.close();

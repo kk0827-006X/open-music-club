@@ -382,7 +382,6 @@
   color: var(--muted);
 }
 .post-toolbar select,
-.post-city-control select,
 .post-block-add select,
 .post-field select {
   height: 32px;
@@ -1229,27 +1228,49 @@ dialog.post-wall-dialog[data-modal][open] {
   --post-sheet-tint: color-mix(in srgb, var(--color-accent-11) 50%, var(--paper));
 }
 
-/* 笔友档案、城市条与航线图 */
-.post-city-bar {
-  display: flex;
-  flex-wrap: wrap;
+/* 笔友档案、城市选择与航线图 */
+.post-penpal-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-line-01);
-  border-radius: 12px;
-  background: var(--color-surface-07);
+}
+.post-penpal-head h3 {
+  overflow-wrap: anywhere;
+}
+.post-penpal-head-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
 }
 .post-city-control {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.68rem;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 0.85rem;
   font-weight: 600;
+  white-space: nowrap;
 }
-.post-city-bar > small {
+.post-city-control select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.post-city-control:has(select:focus-visible) {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+.post-city-control:has(select:disabled) {
   color: var(--muted);
-  font-size: 0.6rem;
+}
+.post-city-control:has(select:disabled) select {
+  cursor: default;
 }
 .post-penpal-list,
 .post-route-recent,
@@ -1513,6 +1534,10 @@ dialog.post-wall-dialog[data-modal][open] {
 }
 
 @media (max-width: 860px) {
+  .post-penpal-head-actions {
+    flex-direction: column;
+    gap: 0;
+  }
   .post-office-page {
     padding: 88px 4% 104px;
   }

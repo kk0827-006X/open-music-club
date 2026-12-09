@@ -32,59 +32,61 @@ export function PenPalsView({
   onBackFromRoute: () => void;
   onOpenRouteLetters: (userId: number, nickname: string) => void;
 }) {
-  const cityBar = (
-    <div className="post-city-bar" data-post-city-bar>
-      <label className="post-city-control">
-        <span>所在城市</span>
-        <select
-          data-post-city
-          aria-label="所在城市"
-          value={cityId}
-          disabled={cityBusy}
-          onChange={(event) => onSaveCity(event.target.value)}
-        >
-          <option value="">未设置</option>
-          {cities.map((city) => (
-            <option key={city.id} value={city.id}>
-              {city.name} · {city.country}
-            </option>
-          ))}
-        </select>
-      </label>
-      <small>仅用于笔友航线的里程统计，可随时修改</small>
-      {cityStatus.text && (
-        <span
-          className="post-field-hint"
-          data-post-city-status
-          data-error={cityStatus.error}
-          role="status"
-        >
-          {cityStatus.text}
-        </span>
-      )}
+  const selectedCity = cities.find((city) => city.id === cityId);
+  const cityControl = (
+    <div className="post-city-control">
+      <span aria-hidden="true">
+        {selectedCity ? `${selectedCity.name}·${selectedCity.country}` : '选择城市'}
+      </span>
+      <select
+        data-post-city
+        aria-label="所在城市"
+        value={cityId}
+        disabled={cityBusy || cities.length === 0}
+        onChange={(event) => onSaveCity(event.target.value)}
+      >
+        <option value="">未设置</option>
+        {cities.map((city) => (
+          <option key={city.id} value={city.id}>
+            {`${city.name}·${city.country}`}
+          </option>
+        ))}
+      </select>
     </div>
+  );
+  const cityFeedback = (
+    <p
+      className={cityStatus.error ? 'post-field-hint' : 'sr-only'}
+      data-error={cityStatus.error}
+      role="status"
+    >
+      {cityStatus.text}
+    </p>
   );
 
   if (route) {
     return (
       <section className="post-route">
-        <header className="post-section-head">
+        <header className="post-section-head post-penpal-head">
           <div>
             <p className="post-section-eyebrow">ROUTE / 笔友航线</p>
             <h3>与 {route.penPal.nickname} 的连线</h3>
             <small>每寄出一封信，这条航线上就多飞过一次；里程按两座城市的球面距离累加。</small>
           </div>
-          <IconButton
-            icon="left"
-            className="user-back post-back-button"
-            data-post-route-back
-            onClick={onBackFromRoute}
-          >
-            <span>返回档案</span>
-          </IconButton>
+          <div className="post-penpal-head-actions">
+            {cityControl}
+            <IconButton
+              icon="left"
+              className="user-back post-back-button"
+              data-post-route-back
+              onClick={onBackFromRoute}
+            >
+              <span>返回档案</span>
+            </IconButton>
+          </div>
         </header>
 
-        {cityBar}
+        {cityFeedback}
 
         <div className="post-route-stats">
           <article>
@@ -144,15 +146,16 @@ export function PenPalsView({
 
   return (
     <section className="post-penpals">
-      <header className="post-section-head">
+      <header className="post-section-head post-penpal-head">
         <div>
           <p className="post-section-eyebrow">PEN PALS / 往来档案</p>
           <h3>谁和谁互相寄过歌</h3>
           <small>点开一位笔友可以查看里程和往来信件。</small>
         </div>
+        {cityControl}
       </header>
 
-      {cityBar}
+      {cityFeedback}
 
       {penPals.length > 0 && (cities.length > 0 || !cityId) && (
         <RouteMap cityId={cityId} cities={cities} penPals={penPals} />
