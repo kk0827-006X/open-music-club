@@ -114,6 +114,9 @@
   flex-direction: column;
   gap: 16px;
 }
+.footprint-page .fp-studio-pane[hidden] {
+  display: none;
+}
 .footprint-page .fp-empty {
   margin: 18px 0;
   color: var(--muted);
@@ -200,27 +203,29 @@
   background: var(--amber);
   color: var(--on-action);
 }
-.footprint-page .fp-panel,
-.footprint-page .fp-picker {
+.footprint-page .fp-panel {
   padding: 16px 14px;
   border: 1px solid var(--color-line-01);
   border-radius: 14px;
   background: var(--color-surface-07);
 }
-.footprint-page .fp-panel h4,
-.footprint-page .fp-picker-head h4 {
+.footprint-page .fp-panel h4 {
   margin: 0 0 12px;
   font-size: 0.8rem;
 }
-.footprint-page .fp-studio-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+.footprint-page .fp-studio-switch {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.footprint-page .fp-studio-pane > h4,
+.footprint-page .fp-picker-head h4 {
+  margin: 0;
+  font-size: 0.8rem;
 }
 .footprint-page .fp-picker-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
@@ -229,48 +234,58 @@
   font-size: 0.6rem;
 }
 .footprint-page .fp-picker-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   max-height: 420px;
   margin: 10px 0 0;
   padding: 0;
+  border-block: 1px solid var(--hairline);
   list-style: none;
   overflow-y: auto;
 }
+.footprint-page .fp-picker-list:empty {
+  display: none;
+}
+.footprint-page .fp-picker-list li:not(:last-child) {
+  border-bottom: 1px solid var(--hairline);
+}
 .footprint-page .fp-picker-list label {
   display: grid;
-  grid-template-columns: auto 40px minmax(0, 1fr);
+  grid-template-columns: 24px 40px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 6px;
-  border-radius: 10px;
+  gap: 9px;
+  min-height: 66px;
+  padding: 10px 4px;
   cursor: pointer;
 }
 .footprint-page .fp-picker-list label:hover {
   background: var(--color-surface-04);
 }
 .footprint-page .fp-picker-list input {
+  justify-self: center;
   width: 15px;
   height: 15px;
+  margin: 0;
   accent-color: var(--amber);
 }
 .footprint-page .fp-picker-list img {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
   object-fit: cover;
 }
-.footprint-page .fp-picker-list strong {
-  display: block;
-  font-size: 0.72rem;
-  overflow-wrap: anywhere;
-}
+.footprint-page .fp-picker-list strong,
 .footprint-page .fp-picker-list small {
   display: block;
-  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+.footprint-page .fp-picker-list strong {
+  font-size: 0.72rem;
+}
+.footprint-page .fp-picker-list small {
+  margin-top: 3px;
   color: var(--muted);
-  font-size: 0.56rem;
+  font-size: 0.57rem;
 }
 .footprint-page .fp-studio-side {
   display: flex;
@@ -295,8 +310,50 @@
   height: auto;
   border-radius: 12px;
 }
-.footprint-page .fp-card-preview svg {
+.footprint-page .fp-card-preview .fp-reflective-card {
   width: min(100%, 300px);
+}
+.footprint-page .fp-reflective-card {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  perspective: 900px;
+  border-radius: 12px;
+}
+.footprint-page .fp-reflective-surface {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: inherit;
+  transform: rotateX(var(--rc-rotate-x, 0deg)) rotateY(var(--rc-rotate-y, 0deg));
+  transition: transform 180ms ease-out;
+}
+.footprint-page .fp-reflective-surface > svg {
+  width: 100%;
+  border-radius: inherit;
+}
+.footprint-page .fp-reflective-light,
+.footprint-page .fp-reflective-light canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.footprint-page .fp-reflective-light {
+  border-radius: inherit;
+  background: linear-gradient(124deg, #fff3, transparent 26%, #fff2 42%, transparent 67%);
+  box-shadow: inset 0 1px 1px #fff9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .footprint-page .fp-reflective-surface {
+    transform: none;
+    transition: none;
+  }
+  .footprint-page .fp-reflective-light canvas {
+    display: none;
+  }
 }
 .footprint-page .fp-card-meta {
   display: grid;
@@ -317,59 +374,10 @@
   overflow-wrap: anywhere;
 }
 .footprint-page .fp-card-shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
-  gap: 16px;
-  align-items: start;
+  margin-top: clamp(12px, 2vw, 28px);
 }
-.footprint-page .fp-card-chip {
-  min-width: 0;
-}
-.footprint-page .fp-card-chip button {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--color-line-01);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-.footprint-page .fp-card-chip button:hover,
-.footprint-page .fp-card-chip button[aria-pressed='true'] {
-  border-color: var(--amber);
-}
-.footprint-page .fp-card-chip button:focus-visible {
-  background-color: var(--keyboard-focus-fill);
-}
-.footprint-page .fp-card-mini {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  padding: 12px;
-  margin-bottom: 4px;
-  border-radius: 6px;
-  background: var(--color-surface-04);
-}
-.footprint-page .fp-card-mini svg {
-  width: 100%;
-  max-width: 220px;
-  border-radius: 6px;
-}
-.footprint-page .fp-card-chip strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-.footprint-page .fp-card-chip small {
-  color: var(--muted);
-  font-size: 0.58rem;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
+.footprint-page .fp-card-shelf:empty {
+  display: none;
 }
 .footprint-page .fp-like {
   display: inline-flex;
@@ -397,6 +405,67 @@
 }
 .footprint-page .fp-dialog::backdrop {
   background: var(--backdrop-user);
+}
+.footprint-page .fp-card-dialog {
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.footprint-page .fp-card-dialog:has(> .fp-saved-card-art) {
+  --fp-saved-actions-height: 52px;
+  width: min(
+    420px,
+    calc(100vw - 32px),
+    calc((100dvh - 40px - var(--fp-saved-actions-height)) * 0.6575)
+  );
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.footprint-page .fp-card-dialog:has(> .fp-saved-card-art) > [data-modal-close] {
+  display: none;
+}
+.footprint-page .fp-saved-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+.footprint-page .fp-saved-card-actions .fp-icon {
+  width: 44px;
+  height: 44px;
+  background: var(--paper);
+}
+.footprint-page .fp-card-dialog h3 {
+  padding-inline-end: 32px;
+  overflow-wrap: anywhere;
+}
+.footprint-page .fp-card-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  grid-template-areas: 'preview controls';
+  align-items: start;
+  gap: 24px;
+}
+.footprint-page .fp-card-editor-layout .fp-studio-side {
+  grid-area: controls;
+}
+.footprint-page .fp-card-editor-layout .fp-card-preview {
+  grid-area: preview;
+}
+@media (max-width: 660px) {
+  .footprint-page .fp-card-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'controls' 'preview';
+    gap: 16px;
+  }
+  .footprint-page .fp-card-editor-layout .fp-card-preview .fp-reflective-card {
+    margin-inline: auto;
+  }
 }
 .footprint-page .fp-dialog h3 {
   margin: 0 0 16px;
@@ -428,9 +497,6 @@
   .footprint-page .fp-sidebar-foot {
     display: none;
   }
-  .footprint-page .fp-studio-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .footprint-page {
@@ -458,13 +524,9 @@
   border: 1px solid var(--hairline);
   border-radius: 8px;
 }
-.footprint-page .fp-style-picker legend,
-.footprint-page .fp-style-picker small {
+.footprint-page .fp-style-picker legend {
   color: var(--muted);
   font-size: 0.65rem;
-}
-.footprint-page .fp-style-picker small {
-  flex-basis: 100%;
 }
 .footprint-page .fp-style-picker label {
   display: flex;

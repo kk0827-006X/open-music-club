@@ -8,13 +8,14 @@ import type {
 type Setter<T> = Dispatch<SetStateAction<T>>;
 type Options = {
   api: ReturnType<typeof createFootprintClient>;
-  preview: MemoryCard | null;
   setPreview: Setter<MemoryCard | null>;
   setCards: Setter<MemoryCard[]>;
   setCardTotal: Setter<number>;
   setSelected: Setter<number[]>;
   title: string;
   selected: number[];
+  day?: string;
+  onSaved: () => void;
   mutate: (
     action: (signal: AbortSignal) => Promise<unknown>,
     message: string,
@@ -23,47 +24,66 @@ type Options = {
   ) => Promise<void>;
 };
 
-// 写请求复用页面代数和取消机制；收到服务器确认后才更新卡面，失败保留原颜色。
+// 只有草稿能修改配色；保存成功后展示服务器返回的快照。
 export function useCardStyles(options: Options) {
-  const { api, preview, setPreview, setCards, setCardTotal, setSelected, title, selected, mutate } =
-    options;
-  const [draft, setDraft] = useState<CardStyle>('auto');
-  const value = preview?.data.style ?? (preview ? 'auto' : draft);
-  const change = (style: CardStyle) => {
-    if (!preview) {
-      setDraft(style);
-      return;
-    }
-    void mutate(
+  const {
+    api,
+    setPreview,
+    setCards,
+    setCardTotal,
+    setSelected,
+    title,
+    selected,
+    day,
+    onSaved,
+    mutate,
+  } = options;
+  const [draft, setDraft] = useState<MemoryCard | null>(null);
+  const [style, setStyle] = useState<CardStyle>('auto');
+  const generate = () =>
+    mutate(
       async (signal) => {
-        const card = await api.updateCardStyle(preview.id, style, signal);
+        const card = await api.previewCard(selected, signal, day);
         if (signal.aborted) return;
-        setPreview((previous) => (previous?.id === card.id ? card : previous));
-        setCards((previous) => previous.map((item) => (item.id === card.id ? card : item)));
+        setStyle('auto');
+        setDraft(card);
       },
-      '卡片风格已保存',
+      '回忆卡片预览已就绪',
       undefined,
       false,
     );
-  };
-  const generate = () =>
+  const save = () =>
     mutate(
       async (signal) => {
         const card = await api.createCard(
           title.trim() || '我的听歌回忆',
           selected,
           signal,
-          preview ? value : draft,
+          style,
+          day,
         );
         if (signal.aborted) return;
         setPreview(card);
+        setDraft(null);
         setCards((previous) => [card, ...previous.filter((item) => item.id !== card.id)]);
         setCardTotal((total) => total + 1);
         setSelected([]);
+        onSaved();
       },
       '回忆卡片已生成',
       undefined,
       false,
     );
-  return { value, change, generate };
+  return {
+    value: style,
+    change: setStyle,
+    generate,
+    save,
+    discard: () => setDraft(null),
+    draft: draft && {
+      ...draft,
+      title: title.trim() || draft.title,
+      data: { ...draft.data, style },
+    },
+  };
 }

@@ -267,15 +267,21 @@ test('申请审批 → 密码登录 → 绑定及验证 2FA → 混合队列真�
       await expect(footprint.locator('[data-fp-feedback]')).toHaveAttribute('data-error', 'false');
       await footprint.locator(`[data-fp-pick="${localEvent.id}"]`).check();
       await footprint.locator(`[data-fp-pick="${cloudEvent.id}"]`).check();
-      await footprint.locator('[data-fp-title]').fill('隔离验收回忆卡片');
       await footprint.locator('[data-fp-generate]').click();
+      await footprint.locator('[data-fp-title]').fill('隔离验收回忆卡片');
       await expect(footprint.locator('.fp-card-preview')).toContainText('隔离验收回忆卡片');
+      await footprint.locator('[data-fp-save-card]').click();
+      const savedPreview = footprint.locator('[data-fp-card-dialog]');
+      await expect(savedPreview.locator('.fp-saved-card-art')).toBeVisible();
+      await expect(savedPreview.locator('[data-fp-share]')).toBeEnabled();
       memoryCardId = (await (await client.get('/api/footprint/cards')).json()).cards[0].id;
-      await footprint.locator('[data-fp-share]').click();
+      await savedPreview.locator('[data-fp-share]').click();
       const dialog = footprint.locator('[data-fp-dialog]');
       await dialog.getByRole('textbox').fill('只在明确分享后出现在广场');
       await dialog.getByRole('button', { name: '确认分享', exact: true }).click();
       await expect(dialog).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(savedPreview).toBeHidden();
       await footprint.locator('[data-fp-tab="square"]').click();
       await footprint.locator('[data-fp-open-post]').first().click();
       await expect(footprint.locator('.fp-detail-caption')).toHaveText('只在明确分享后出现在广场');
@@ -341,6 +347,7 @@ test('申请审批 → 密码登录 → 绑定及验证 2FA → 混合队列真�
       await page.locator('[data-nav="footprint"]').click();
       await expect(page.locator('.fp-note')).toContainText(footprintNote);
       await page.locator('[data-fp-tab="studio"]').click();
+      await page.getByRole('button', { name: '查看回忆卡片', exact: true }).click();
       await expect(page.locator(`[data-fp-open-card="${memoryCardId}"]`)).toContainText(
         '隔离验收回忆卡片',
       );

@@ -40,6 +40,10 @@ function initializeFootprintSchema(database) {
     );
     CREATE INDEX IF NOT EXISTS index_footprint_cards_user_created
       ON footprint_cards(user_id, created_at DESC, id DESC);
+    CREATE TABLE IF NOT EXISTS footprint_card_selections (
+      card_id INTEGER PRIMARY KEY REFERENCES footprint_cards(id) ON DELETE CASCADE,
+      event_ids_json TEXT NOT NULL CHECK (json_valid(event_ids_json) AND json_type(event_ids_json) = 'array')
+    );
     CREATE TABLE IF NOT EXISTS footprint_posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       card_id INTEGER NOT NULL UNIQUE,
@@ -71,6 +75,8 @@ function initializeFootprintSchema(database) {
 }
 
 function createFootprintRepository(database) {
+  const cards = `SELECT c.*, s.event_ids_json AS extended_event_ids_json
+    FROM footprint_cards c LEFT JOIN footprint_card_selections s ON s.card_id=c.id`;
   const events = `SELECT e.*, n.id AS note_id, n.content AS note_content, n.updated_at AS note_updated_at
     FROM playback_events e LEFT JOIN footprint_notes n ON n.event_id=e.id AND n.user_id=e.user_id`;
   const posts = `SELECT p.*, u.nickname AS author_nickname, c.title AS card_title, c.card_data_json,
@@ -114,6 +120,20 @@ function createFootprintRepository(database) {
         .all(userId, limit, offset),
     findEvent: (userId, id) =>
       database.prepare(`${events} WHERE e.user_id=? AND e.id=?`).get(userId, id),
+    eventsOnDay: (userId, day, modifier) =>
+      database
+        .prepare(
+          `${events} WHERE e.user_id=? AND e.played_at >= datetime(?, ?)
+          AND e.played_at < datetime(?, '+1 day', ?) ORDER BY e.played_at DESC,e.id DESC`,
+        )
+        .all(userId, day, modifier, day, modifier),
+    selectedEvents: (userId, ids, day, modifier) =>
+      database
+        .prepare(
+          `${events} WHERE e.user_id=? AND e.id IN (SELECT value FROM json_each(?))
+          AND (? IS NULL OR date(e.played_at, ?) = ?)`,
+        )
+        .all(userId, JSON.stringify(ids.map(Number)), day, modifier, day),
     saveNote(userId, eventId, content) {
       database
         .prepare(
@@ -130,28 +150,28 @@ function createFootprintRepository(database) {
     countCards: (userId) =>
       database.prepare('SELECT COUNT(*) AS n FROM footprint_cards WHERE user_id=?').get(userId).n,
     createCard(userId, title, eventIds, data) {
-      return Number(
+      const ids = JSON.stringify(eventIds);
+      const extended = ids.length > 2000;
+      const id = Number(
         database
           .prepare(
             'INSERT INTO footprint_cards(user_id,title,event_ids_json,card_data_json) VALUES (?,?,?,?)',
           )
-          .run(userId, title, JSON.stringify(eventIds), JSON.stringify(data)).lastInsertRowid,
+          .run(userId, title, extended ? '[]' : ids, JSON.stringify(data)).lastInsertRowid,
       );
+      // 大选集放在独立表中，旧卡片及其外键无需迁移。
+      if (extended)
+        database
+          .prepare('INSERT INTO footprint_card_selections(card_id,event_ids_json) VALUES (?,?)')
+          .run(id, ids);
+      return id;
     },
     listCards: (userId, limit, offset) =>
       database
-        .prepare(
-          'SELECT * FROM footprint_cards WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?',
-        )
+        .prepare(`${cards} WHERE c.user_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT ? OFFSET ?`)
         .all(userId, limit, offset),
     findCard: (userId, id) =>
-      database.prepare('SELECT * FROM footprint_cards WHERE user_id=? AND id=?').get(userId, id),
-    updateCardStyle: (userId, id, style) =>
-      database
-        .prepare(
-          "UPDATE footprint_cards SET card_data_json=json_set(card_data_json, '$.style', ?) WHERE user_id=? AND id=?",
-        )
-        .run(style, userId, id).changes > 0,
+      database.prepare(`${cards} WHERE c.user_id=? AND c.id=?`).get(userId, id),
     deleteCard: (userId, id) =>
       database.prepare('DELETE FROM footprint_cards WHERE user_id=? AND id=?').run(userId, id)
         .changes > 0,

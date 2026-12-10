@@ -1,0 +1,94 @@
+.ag-carousel__viewport {
+  container-type: inline-size;
+  overflow: clip;
+  overscroll-behavior-x: contain;
+}
+.accordion-gallery {
+  --ag-height: clamp(260px, 38vw, 408px);
+  --ag-gap: 10px;
+  --ag-radius: 12px;
+  --ag-duration: 720ms;
+  --ag-card-width: min(
+    calc(var(--ag-height) * 480 / 730),
+    calc(100cqw - var(--ag-neighbors) * (var(--ag-gap) + 32px))
+  );
+  --ag-strip-width: min(
+    calc(var(--ag-card-width) * 0.72),
+    calc((100cqw - var(--ag-card-width)) / max(1, var(--ag-neighbors)) - var(--ag-gap))
+  );
+  display: flex;
+  gap: var(--ag-gap);
+  min-width: 0;
+  height: calc(var(--ag-card-width) * 730 / 480);
+  touch-action: pan-y;
+  user-select: none;
+  transform: translateX(var(--ag-drag, 0px));
+}
+.accordion-gallery .ag-panel {
+  position: relative;
+  flex: none;
+  width: var(--ag-strip-width);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  transition: width var(--ag-duration) cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+.accordion-gallery .ag-panel[aria-current='true'] {
+  width: var(--ag-card-width);
+}
+.ag-panel__frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--ag-radius);
+  pointer-events: none;
+}
+.ag-panel__media {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--ag-card-width);
+  transform: translateX(-50%);
+  filter: grayscale(0.85);
+  transition: filter var(--ag-duration) ease;
+}
+.ag-panel[aria-current='true'] .ag-panel__media {
+  filter: none;
+}
+.ag-panel:focus-visible .ag-panel__media {
+  filter: brightness(0.93);
+}
+.ag-carousel__controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ag-carousel__controls button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  .accordion-gallery {
+    --ag-height: clamp(240px, 72vw, 340px);
+    --ag-gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .accordion-gallery {
+    --ag-duration: 0s;
+  }
+}

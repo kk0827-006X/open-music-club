@@ -60,7 +60,7 @@ function toCard(row) {
     ? {
         id: row.id,
         title: row.title,
-        eventIds: JSON.parse(row.event_ids_json),
+        eventIds: JSON.parse(row.extended_event_ids_json ?? row.event_ids_json),
         data: JSON.parse(row.card_data_json),
         createdAt: row.created_at,
       }
@@ -126,17 +126,17 @@ function createFootprintService({
     if (!row) throw new FootprintError(404, '分享不存在');
     return row;
   }
-  function buildCardData(userId, eventIds) {
+  function buildCardData(userId, eventIds, day = null) {
     if (
       !Array.isArray(eventIds) ||
       !eventIds.length ||
-      eventIds.length > CARD_EVENT_LIMIT ||
+      eventIds.length > (day ? EVENT_LIMIT : CARD_EVENT_LIMIT) ||
       new Set(eventIds.map(String)).size !== eventIds.length
     )
       throw new FootprintError(400, '所选记录无效');
-    const rows = eventIds.map((id) => repository.findEvent(userId, id));
+    const rows = repository.selectedEvents(userId, eventIds, day, modifier);
     // 必须验证每条记录，不得静默忽略他人的记录或不存在的记录。
-    if (rows.some((row) => !row)) throw new FootprintError(404, '所选记录不存在');
+    if (rows.length !== eventIds.length) throw new FootprintError(404, '所选记录不存在');
     const ordered = rows.sort(
       (a, b) => String(a.played_at).localeCompare(String(b.played_at)) || a.id - b.id,
     );
@@ -255,6 +255,11 @@ function createFootprintService({
   }
   return {
     timezoneOffsetMinutes,
+    today(userId) {
+      const day = new Date(Date.now() + timezoneOffsetMinutes * 60000).toISOString().slice(0, 10);
+      const inverse = `${timezoneOffsetMinutes <= 0 ? '+' : ''}${-timezoneOffsetMinutes} minutes`;
+      return { day, events: repository.eventsOnDay(userId, day, inverse).map(toEvent) };
+    },
     recordPlayback: (userId, payload) =>
       repository.transaction(() => {
         const recent = repository.recentEvent(userId, payload);
@@ -285,28 +290,23 @@ function createFootprintService({
       cards: repository.listCards(userId, limit, offset).map(toCard),
     }),
     card: (userId, id) => toCard(repository.findCard(userId, id)),
-    createCard: (userId, title, eventIds, style = 'auto') =>
+    previewCard: (userId, title, eventIds, day) => ({
+      id: 0,
+      title,
+      eventIds: [],
+      createdAt: new Date().toISOString(),
+      data: buildCardData(userId, eventIds, day),
+    }),
+    createCard: (userId, title, eventIds, style = 'auto', day) =>
       repository.transaction(() => {
         if (!isCardStyle(style)) throw new FootprintError(400, '卡片风格无效');
-        const data = buildCardData(userId, eventIds);
+        const data = buildCardData(userId, eventIds, day);
         data.style = resolveCardStyle(style, data, timezoneOffsetMinutes);
         if (JSON.stringify(data).length > 20000)
           throw new FootprintError(400, '所选记录内容过大，请减少记录或随笔');
         if (repository.countCards(userId) >= CARD_LIMIT)
           throw new FootprintError(409, '回忆卡片数量已达上限');
         const id = repository.createCard(userId, title, eventIds, data);
-        return toCard(repository.findCard(userId, id));
-      }),
-    updateCardStyle: (userId, id, style) =>
-      repository.transaction(() => {
-        if (!isCardStyle(style)) throw new FootprintError(400, '卡片风格无效');
-        const card = toCard(repository.findCard(userId, id));
-        if (!card) throw new FootprintError(404, '卡片不存在');
-        repository.updateCardStyle(
-          userId,
-          id,
-          resolveCardStyle(style, card.data, timezoneOffsetMinutes),
-        );
         return toCard(repository.findCard(userId, id));
       }),
     deleteCard: repository.deleteCard,

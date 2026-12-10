@@ -240,6 +240,7 @@ it('React 卡片工坊最多选择十二条、生成预览，分享使用共享 
       created.push([title, ids]);
       return card;
     },
+    previewCard: async () => ({ ...card, id: 0 }),
     publish: async (id, caption) => {
       published.push([id, caption]);
       return 4;
@@ -253,8 +254,10 @@ it('React 卡片工坊最多选择十二条、生成预览，分享使用共享 
     for (let id = 1; id <= 12; id++) await h.click(`[data-fp-pick="${id}"]`);
     assert.equal(h.require('[data-fp-pick="13"]').disabled, true);
     await h.click('[data-fp-generate]');
+    assert.deepEqual(created, []);
+    await h.click('[data-fp-save-card]');
     assert.equal(created[0][1].length, 12);
-    assert.ok(h.query('.fp-card-preview svg'));
+    assert.ok(h.query('.fp-saved-card-art svg'));
     await h.click('[data-fp-share]');
     await h.input('[name="caption"]', '十月的声音');
     await h.submit('[data-fp-dialog-form]');
@@ -389,11 +392,12 @@ it('卡片下载只序列化 React SVG，转义标题并及时撤销临时地址
         }),
       );
       await h.click('[data-fp-tab="studio"]');
+      await h.click('[data-fp-studio-view="cards"]');
       await h.click('[data-fp-open-card="9"]');
       await h.click('[data-fp-download]');
       assert.equal(created.length, 1);
       assert.deepEqual(revoked, ['blob:isolated-card']);
-      assert.equal(h.query('.fp-card-preview script'), null);
+      assert.equal(h.query('.accordion-gallery script'), null);
     });
   } finally {
     if (oldCreate) Object.defineProperty(URL, 'createObjectURL', oldCreate);
@@ -409,7 +413,11 @@ it('同一回忆卡片的列表与预览渐变独立，跨时区表示保持配�
     const makeCard = (playedAt) => ({
       ...card,
       title: '🎵'.repeat(32),
-      data: { ...card.data, tracks: [{ ...event, playedAt }] },
+      data: {
+        ...card.data,
+        tracks: Array.from({ length: 6 }, () => ({ ...event, playedAt })),
+        notes: [{ content: '第一段随笔' }, { content: '第二段随笔' }],
+      },
     });
     await h.render(
       h.React.createElement(
@@ -433,6 +441,10 @@ it('同一回忆卡片的列表与预览渐变独立，跨时区表示保持配�
       }
       assert.ok(svg.textContent.includes('🎵'.repeat(14)));
       assert.doesNotMatch(svg.textContent, /\uFFFD/);
+      const lines = [...svg.querySelectorAll('text')];
+      const titleLine = lines.find((line) => line.textContent.startsWith('🎵'));
+      const secondNote = lines.find((line) => line.textContent.includes('第二段随笔'));
+      assert.ok(Number(titleLine.getAttribute('y')) > Number(secondNote.getAttribute('y')));
     }
   });
 });
@@ -669,60 +681,26 @@ it('足迹侧栏各子页不再重复展示介绍标题，保留计数、内容�
   });
 });
 
-it('独立风格组件保存已有卡片，失败保持原色，重新读取仍保留服务端风格', async () => {
-  let saved = { ...card, data: { ...card.data, style: 'rose' } };
-  let failure = false;
-  const api = client({
-    cards: async () => ({ total: 1, cards: [saved] }),
-    updateCardStyle: async (id, style) => {
-      assert.equal(id, card.id);
-      if (failure) throw new Error('保存失败');
-      saved = { ...saved, data: { ...saved.data, style } };
-      return saved;
-    },
-  });
+it('已保存卡片不可编辑，操作图标只在展开卡片的弹窗中', async () => {
+  const saved = { ...card, data: { ...card.data, style: 'rose' } };
   await withReactHarness(async (h) => {
     const { default: FootprintPage } =
       await import('../frontend/src/features/footprint/FootprintPage.tsx');
+    const api = client({ cards: async () => ({ total: 1, cards: [saved] }) });
     await h.render(h.React.createElement(FootprintPage, { active: true, client: api }));
     await h.click('[data-fp-tab="studio"]');
+    await h.click('[data-fp-studio-view="cards"]');
     await h.click('[data-fp-open-card="9"]');
-    await h.click('.fp-style-picker input[value="mint"]');
-    assert.equal(h.require('.fp-card-preview svg').dataset.cardPalette, 'mint');
-    assert.equal(h.require('.fp-card-mini svg').dataset.cardPalette, 'mint');
-    failure = true;
-    await h.click('.fp-style-picker input[value="sky"]');
-    assert.equal(h.require('.fp-card-preview svg').dataset.cardPalette, 'mint');
-    assert.equal(h.require('.fp-style-picker input[value="mint"]').checked, true);
-    await h.click('[data-fp-tab="timeline"]');
-    await h.click('[data-fp-tab="studio"]');
-    await h.click('[data-fp-open-card="9"]');
-    assert.equal(h.require('.fp-style-picker input[value="mint"]').checked, true);
-  });
-});
-
-it('换色请求迟到时更新原卡列表，不覆盖用户新打开的卡片', async () => {
-  let finish;
-  const second = { ...card, id: 10, data: { ...card.data, style: 'sky' } };
-  await withReactHarness(async (h) => {
-    const { default: FootprintPage } =
-      await import('../frontend/src/features/footprint/FootprintPage.tsx');
-    const api = client({
-      cards: async () => ({ total: 2, cards: [card, second] }),
-      updateCardStyle: () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    });
-    await h.render(h.React.createElement(FootprintPage, { active: true, client: api }));
-    await h.click('[data-fp-tab="studio"]');
-    await h.click('[data-fp-open-card="9"]');
-    await h.click('.fp-style-picker input[value="mint"]');
-    await h.click('[data-fp-open-card="10"]');
-    finish({ ...card, data: { ...card.data, style: 'mint' } });
-    await h.flush();
-    assert.equal(h.require('.fp-card-preview svg').dataset.cardPalette, 'sky');
-    assert.equal(h.require('[data-fp-open-card="9"] svg').dataset.cardPalette, 'mint');
+    assert.equal(h.require('.fp-saved-card-art svg').dataset.cardPalette, 'rose');
+    assert.equal(h.query('[data-fp-card-dialog] :is(input, fieldset)'), null);
+    for (const [action, icon] of [
+      ['download', 'download'],
+      ['share', 'share'],
+      ['delete-card', 'trash'],
+    ]) {
+      assert.equal(h.query(`.accordion-gallery [data-fp-${action}]`), null);
+      assert.ok(h.query(`.fp-saved-card-actions [data-fp-${action}] svg[data-ui-icon="${icon}"]`));
+    }
   });
 });
 

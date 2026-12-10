@@ -37,7 +37,6 @@ export function CardStylePicker({
           <span>{name}</span>
         </label>
       ))}
-      <small>已有卡片换色后自动保存到服务器</small>
     </fieldset>
   );
 }
