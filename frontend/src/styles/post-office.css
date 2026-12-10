@@ -1324,56 +1324,40 @@ dialog.post-wall-dialog[data-modal][open] {
   color: var(--amber);
   font-size: 0.64rem;
 }
-.post-route-map-wrap {
-  margin: 0 0 16px;
-  border: 1px solid var(--color-line-01);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--color-surface-07);
+.post-route-globe-card {
+  margin-bottom: 16px;
 }
-.post-route-map {
+.post-route-globe {
+  height: clamp(260px, min(52vw, 55dvh), 440px);
+}
+.post-route-globe:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -3px;
+}
+.post-route-globe canvas {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 440px;
+  height: 100%;
+  cursor: grab;
+}
+.post-route-globe canvas:active {
+  cursor: grabbing;
 }
 .post-route-summary {
-  padding: 10px 14px;
-  border-top: 1px solid var(--hairline);
+  padding: 10px 0;
   color: var(--muted);
   font-size: 0.75rem;
 }
-.post-route-ocean {
-  fill: color-mix(in srgb, var(--paper) 88%, var(--ink));
+.post-route-summary summary {
+  cursor: pointer;
 }
-.post-route-land path {
-  fill: color-mix(in srgb, var(--ink) 10%, var(--paper));
-  stroke: var(--hairline);
-  stroke-width: 0.5;
-}
-.post-route-grid line {
-  stroke: color-mix(in srgb, var(--hairline) 60%, transparent);
-  stroke-width: 0.5;
-}
-.post-route-arc {
-  fill: none;
-  stroke: color-mix(in srgb, var(--amber) 65%, var(--ink));
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.post-route-halo {
-  fill: color-mix(in srgb, var(--amber) 22%, transparent);
-}
-.post-route-core {
-  fill: var(--amber);
-}
-.post-route-label {
-  fill: var(--ink);
-  stroke: var(--paper);
-  stroke-width: 3px;
-  paint-order: stroke;
-  font-size: 15px;
-  font-weight: 600;
+.post-route-summary ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: 6px 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
 }
 .post-route-empty {
   padding: 20px;

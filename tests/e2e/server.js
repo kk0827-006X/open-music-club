@@ -166,7 +166,7 @@ async function start() {
   // 与生产入口一致：页面导航回退到应用，缺失静态资源保持 404。
   web.get('/{*path}', (req, res, next) => {
     if (path.extname(req.path) || !req.accepts('html')) return next();
-    res.sendFile(path.join(dist, 'index.html'));
+    res.sendFile('index.html', { root: dist });
   });
   const server = web.listen(port, '127.0.0.1');
   server.on('listening', () => process.send?.({ ready: true }));

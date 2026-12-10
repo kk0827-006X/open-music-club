@@ -209,11 +209,35 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
       expect(saved.status()).toBe(200);
     }
     await inbox.getByRole('button', { name: /笔友档案/ }).click();
-    const map = inbox.getByRole('img', { name: '笔友航线总览' });
-    await expect(map).toHaveCount(1);
-    await expect(map.locator('[data-route-city]')).toHaveCount(1);
-    await expect(map.locator('[data-route-city="beijing"] title')).toHaveText('上海 ↔ 北京 · 2 封');
-    await expect(inbox.getByText('1 条航线 · 2 封信')).toBeVisible();
+    const globe = inbox.getByRole('region', { name: /笔友航线总览/ });
+    const canvas = globe.locator('canvas');
+    await expect(canvas).toBeVisible();
+    const globeCard = inbox.locator('.post-route-globe-card');
+    await expect(globeCard).toHaveCSS('border-top-width', '0px');
+    await expect(globeCard).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const stillGlobe = await canvas.screenshot();
+    await inbox.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(async () => (await canvas.screenshot()).equals(stillGlobe)).toBe(false);
+    await inbox.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(async () => (await canvas.screenshot()).equals(stillGlobe)).toBe(true);
+
+    const beforeDrag = await canvas.screenshot();
+    const bounds = await canvas.boundingBox();
+    expect(bounds).not.toBeNull();
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    await inbox.mouse.move(x, y);
+    await inbox.mouse.down();
+    await inbox.mouse.move(x + 72, y, { steps: 6 });
+    await inbox.mouse.up();
+    expect((await canvas.screenshot()).equals(beforeDrag)).toBe(false);
+
+    const summary = inbox.getByText('1 条航线 · 2 封信');
+    await expect(summary).toBeVisible();
+    await summary.click();
+    await expect(inbox.locator('[data-route-city]')).toHaveCount(1);
+    const groupedRoute = inbox.locator('[data-route-city="beijing"]');
+    await expect(groupedRoute).toHaveText('上海 ↔ 北京 · 2 封');
     const heading = inbox.locator('.post-penpals header');
     const city = heading.getByRole('combobox', { name: '所在城市' });
     const cityText = heading.locator('.post-city-control > span');
@@ -221,11 +245,11 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await expect(inbox.getByText('仅用于笔友航线的里程统计，可随时修改')).toHaveCount(0);
     await city.selectOption('hangzhou');
     await expect(cityText).toHaveText('杭州·中国');
-    await expect(map.locator('[data-route-city="beijing"] title')).toHaveText('杭州 ↔ 北京 · 2 封');
+    await expect(groupedRoute).toHaveText('杭州 ↔ 北京 · 2 封');
     await inbox.getByRole('button', { name: /查看往来/ }).click();
     await expect(inbox.getByRole('button', { name: '查看往来信件' })).toBeVisible();
     await expect(inbox.locator('.post-route header').getByRole('combobox')).toHaveValue('hangzhou');
-    await expect(map).toHaveCount(0);
+    await expect(canvas).toHaveCount(0);
   } finally {
     await recipient.close();
   }

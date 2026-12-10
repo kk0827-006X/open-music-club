@@ -256,7 +256,9 @@ describe('乐笺邮局前端', () => {
       ];
       const props = { cityId: 'beijing', cities, penPals };
       await h.render(h.React.createElement(RouteMap, props));
-      const map = h.require('svg.post-route-map');
+      const map = h.require('.post-route-globe-card');
+      assert.equal(map.querySelector('svg'), null);
+      assert.match(h.require('.post-route-empty').textContent, /无法显示 3D 地球/);
       assert.equal(map.querySelectorAll('[data-route-city]').length, 3);
       assert.match(map.querySelector('[data-route-city="shanghai"]').textContent, /6 封/);
       assert.match(map.querySelector('[data-route-city="tokyo"]').textContent, /1 封/);
