@@ -374,8 +374,10 @@
   overflow-wrap: anywhere;
 }
 .footprint-page .fp-card-shelf {
-  display: grid;
-  gap: 18px;
+  margin-top: clamp(12px, 2vw, 28px);
+}
+.footprint-page .fp-card-shelf:empty {
+  display: none;
 }
 .footprint-page .fp-like {
   display: inline-flex;

@@ -6,8 +6,6 @@ import {
 import { CardArtwork } from './CardArtwork.tsx';
 import { formatDate } from './format.ts';
 
-const panelsPerGallery = 5;
-
 type Props = {
   cards: MemoryCard[];
   offset: number;
@@ -28,16 +26,16 @@ export function CardShelf({ cards, offset, published, onOpen }: Props) {
 
   return (
     <div className="fp-card-shelf">
-      {Array.from({ length: Math.ceil(items.length / panelsPerGallery) }, (_, index) => (
+      {items.length > 0 && (
         <AccordionGallery
-          key={index}
-          items={items.slice(index * panelsPerGallery, (index + 1) * panelsPerGallery)}
+          key={items[0].id}
+          items={items}
           onOpen={(id, trigger) => {
             const card = cards.find((item) => item.id === id);
             if (card) onOpen(card, trigger);
           }}
         />
-      ))}
+      )}
     </div>
   );
 }

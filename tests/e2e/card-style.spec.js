@@ -169,31 +169,70 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expect(savedArtwork).toBeVisible();
   const posts = await (await client.get('/api/footprint/posts/mine')).json();
   const postId = posts.posts[0].id;
-  const seededCard = await write('/api/footprint/cards', {
-    title: '另一张回忆卡片',
-    eventIds: stored.cards[0].eventIds.slice(0, 1),
-  });
-  expect(seededCard.ok()).toBeTruthy();
+  for (let index = 1; index <= 6; index++) {
+    const seededCard = await write('/api/footprint/cards', {
+      title: `轮播验收卡片 ${index}`,
+      eventIds: stored.cards[0].eventIds.slice(0, 1),
+    });
+    expect(seededCard.ok()).toBeTruthy();
+  }
   await page.reload();
   await page.locator('[data-fp-tab="studio"]').click();
   await cardsTab.click();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const otherCard = shelf.getByRole('button', { name: '另一张回忆卡片' });
-  await expect(otherCard).toHaveAttribute('aria-current', 'true');
-  await expect(shelf).toHaveCSS('flex-direction', 'column');
-  const expandedHeight = (await otherCard.boundingBox()).height;
-  expect(expandedHeight).toBeGreaterThan((await shelfCard.boundingBox()).height);
+  const firstCard = shelf.getByRole('button', { name: '轮播验收卡片 6' });
+  const secondCard = shelf.getByRole('button', { name: '轮播验收卡片 5' });
+  const panels = shelf.locator('.ag-panel');
+  const previous = shelf.getByRole('button', { name: '上一张卡片' });
+  const next = shelf.getByRole('button', { name: '下一张卡片' });
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await expect(panels).toHaveCount(3);
+  const narrowArtwork = await firstCard.locator('svg').boundingBox();
+  expect(narrowArtwork.width / narrowArtwork.height).toBeCloseTo(480 / 730, 2);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(shelf).toHaveCSS('flex-direction', 'row');
-  await shelfCard.hover();
+  await expect(panels).toHaveCount(5);
+  await expect(shelf.locator('.accordion-gallery')).toHaveCount(1);
+  await previous.click();
   await expect(shelfCard).toHaveAttribute('aria-current', 'true');
-  expect((await shelfCard.boundingBox()).width).toBeGreaterThan(
-    (await otherCard.boundingBox()).width,
-  );
-  await shelfCard.focus();
+  await next.click();
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await secondCard.hover();
+  await expect(secondCard).toHaveAttribute('aria-current', 'true');
+  await expect
+    .poll(
+      async () => (await secondCard.boundingBox()).width - (await firstCard.boundingBox()).width,
+    )
+    .toBeGreaterThan(0);
+  const frame = await secondCard.locator('.ag-panel__frame').boundingBox();
+  const artwork = await secondCard.locator('svg').boundingBox();
+  expect(artwork.width / artwork.height).toBeCloseTo(480 / 730, 2);
+  expect(artwork.y).toBeGreaterThanOrEqual(frame.y);
+  expect(artwork.y + artwork.height).toBeLessThanOrEqual(frame.y + frame.height);
+  expect(artwork.x).toBeGreaterThanOrEqual(frame.x);
+  expect(artwork.x + artwork.width).toBeLessThanOrEqual(frame.x + frame.width);
+  await page.mouse.move(4, 4);
+  await firstCard.focus();
+  await firstCard.scrollIntoViewIfNeeded();
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await expect
+    .poll(
+      async () => (await firstCard.boundingBox()).width - (await secondCard.boundingBox()).width,
+    )
+    .toBeGreaterThan(40);
+  const dragStart = await firstCard.boundingBox();
+  const dragX = dragStart.x + dragStart.width / 2;
+  const dragY = dragStart.y + Math.min(80, dragStart.height / 2);
+  await page.mouse.move(dragX, dragY);
+  await page.mouse.down();
+  await page.mouse.move(dragX - 110, dragY, { steps: 8 });
+  await page.mouse.up();
+  await expect(secondCard).toHaveAttribute('aria-current', 'true');
+  await expect(editor).toBeHidden();
+  await secondCard.focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(otherCard).toBeFocused();
-  await expect(otherCard).toHaveAttribute('aria-current', 'true');
+  await expect(firstCard).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(shelfCard).toBeFocused();
   await expectTracksAboveTitle(shelfCard.locator('svg'));
   await shelfCard.click();
   await expect(savedArtwork).toHaveAttribute('data-card-palette', 'sky');
@@ -214,6 +253,7 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
 
   await page.locator('[data-fp-tab="studio"]').click();
   await cardsTab.click();
+  await previous.click();
   await shelfCard.click();
   await actions.getByRole('button', { name: '删除卡片' }).click();
   await confirmation.getByRole('button', { name: '取消', exact: true }).click();

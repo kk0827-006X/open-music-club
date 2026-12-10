@@ -183,27 +183,17 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
         } else if (tab === 'studio') {
           const [timeline, saved, shares] = await Promise.all([
             api.timeline(50, 0, controller.signal),
-            api.cards(30, pageOffset, controller.signal),
+            api.cards(50, 0, controller.signal),
             api.myPosts(50, 0, controller.signal),
           ]);
           if (!current()) return;
           setEvents(timeline.events);
           setOffset(siteOffset(timeline.timezoneOffsetMinutes));
-          setCards((previous) =>
-            pageOffset
-              ? [
-                  ...previous,
-                  ...saved.cards.filter((card) => !previous.some((old) => old.id === card.id)),
-                ]
-              : saved.cards,
-          );
+          setCards(saved.cards);
           setCardTotal(saved.total);
           setPublished(shares.map((post) => post.cardId));
           setPreview(
-            (previous) =>
-              previous &&
-              (saved.cards.find((card) => card.id === previous.id) ||
-                (pageOffset ? previous : null)),
+            (previous) => previous && (saved.cards.find((card) => card.id === previous.id) ?? null),
           );
         } else {
           const ownOnly = squareFilter === 'mine';
@@ -617,7 +607,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                       }}
                     />
                     {!cards.length && !loading && <p className="fp-empty">还没有生成过卡片</p>}
-                    {more(cards.length, cardTotal, '加载更多卡片')}
                   </section>
                 </section>
               )}

@@ -23,4 +23,4 @@
 
 `ReflectiveCard.tsx` 与 `reflective-card-surface.ts` 基于用户提供的 React Bits [Reflective Card TS-CSS](https://reactbits.dev/components/reflective-card) 源码，使用同目录许可证。保留柔光箱和指针高光计算，适配足迹 SVG 卡面和共用画布。摄像头、视频和示例图标未接入，无新增依赖。
 
-`AccordionGallery.tsx` 与 `../../../styles/accordion-gallery.css` 基于用户提供的 React Bits [Accordion Gallery TS-CSS](https://www.reactbits.dev/components/accordion-gallery) 源码，使用同目录许可证。保留按比例展开、卡面位移、倾斜及标题揭示，以 CSS 过渡适配实时减少动态效果偏好。画廊接受现有 React 卡面，使用按钮打开预览；无新增依赖。
+`AccordionGallery.tsx` 与 `../../../styles/accordion-gallery.css` 基于用户提供的 React Bits [Accordion Gallery TS-CSS](https://www.reactbits.dev/components/accordion-gallery) 源码，使用同目录许可证。保留按比例展开、卡面位移、倾斜及标题揭示，加入单排循环和左右滑动。展开面完整显示现有 React 卡面，以 CSS 过渡适配实时减少动态效果偏好，使用按钮打开预览；无新增依赖。
