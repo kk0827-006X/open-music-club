@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { PostCity } from '../../services/post-office.ts';
+import { getThemeState, subscribeTheme, themeColor } from '../../shared/theme.ts';
 import { WORLD_LAND_PATHS, WORLD_MAP_SIZE } from './world-path-data.ts';
 
 function unitVector(lat: number, lon: number) {
@@ -72,15 +73,27 @@ const cycleDuration = 2700;
 const flightDuration = 1550;
 const rippleDuration = 920;
 
+function readGlobeColors() {
+  const { resolved } = getThemeState();
+  const paper = new THREE.Color(themeColor('--paper'));
+  const ink = new THREE.Color(themeColor('--ink'));
+  const accent = new THREE.Color(themeColor('--amber'));
+  return {
+    ocean: paper.lerp(ink, resolved === 'dark' ? 0.025 : 0.15),
+    land: new THREE.Color(themeColor('--muted')),
+    accent,
+    highlight: accent.clone().lerp(ink, 0.24),
+  };
+}
+
 function makeRouteEffects(scene: THREE.Scene, origin: PostCity, destinations: PostCity[]) {
   const guide = new THREE.LineBasicMaterial({
-    color: 0x529cfa,
     transparent: true,
     opacity: 0.62,
   });
-  const trailMaterial = new THREE.LineBasicMaterial({ color: 0x82deff });
+  const trailMaterial = new THREE.LineBasicMaterial();
   const signalGeometry = new THREE.SphereGeometry(0.012, 12, 8);
-  const signalMaterial = new THREE.MeshBasicMaterial({ color: 0xa8edff });
+  const signalMaterial = new THREE.MeshBasicMaterial();
   const trails = destinations.map((city, index) => {
     const points = routePoints(origin, city);
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), guide));
@@ -92,7 +105,7 @@ function makeRouteEffects(scene: THREE.Scene, origin: PostCity, destinations: Po
   });
 
   const marker = new THREE.SphereGeometry(0.021, 12, 8);
-  const markerMaterial = new THREE.MeshBasicMaterial({ color: 0x58d5ff });
+  const markerMaterial = new THREE.MeshBasicMaterial();
   const ring = new THREE.RingGeometry(0.86, 1, 40);
   const front = new THREE.Vector3(0, 0, 1);
   const ripples = [origin, ...destinations.filter((city) => city.id !== origin.id)].flatMap(
@@ -109,7 +122,6 @@ function makeRouteEffects(scene: THREE.Scene, origin: PostCity, destinations: Po
         const wave = new THREE.Mesh(
           ring,
           new THREE.MeshBasicMaterial({
-            color: 0x68d4ff,
             transparent: true,
             depthWrite: false,
           }),
@@ -123,7 +135,7 @@ function makeRouteEffects(scene: THREE.Scene, origin: PostCity, destinations: Po
     },
   );
 
-  return (time: number, enabled: boolean) => {
+  const update = (time: number, enabled: boolean) => {
     for (const { points, trail, signal, offset } of trails) {
       const progress =
         THREE.MathUtils.euclideanModulo(time - offset, cycleDuration) / flightDuration;
@@ -144,6 +156,17 @@ function makeRouteEffects(scene: THREE.Scene, origin: PostCity, destinations: Po
       wave.material.opacity = 0.86 * (1 - progress) ** 1.5;
     }
   };
+
+  return {
+    update,
+    setColors({ accent, highlight }: ReturnType<typeof readGlobeColors>) {
+      guide.color.copy(accent);
+      markerMaterial.color.copy(accent);
+      trailMaterial.color.copy(highlight);
+      signalMaterial.color.copy(highlight);
+      for (const { wave } of ripples) wave.material.color.copy(accent);
+    },
+  };
 }
 
 export function mountRouteGlobe(
@@ -157,22 +180,19 @@ export function mountRouteGlobe(
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 15);
   camera.position.copy(unitVector(origin.lat * 0.8, origin.lon + 18)).multiplyScalar(3.75);
   const surface = new THREE.SphereGeometry(1, 64, 48);
-  const ocean = new THREE.Mesh(
-    surface,
-    new THREE.MeshPhongMaterial({ color: 0x060f3e, shininess: 12 }),
-  );
-  scene.add(ocean, new THREE.HemisphereLight(0x9acaff, 0x324881, 1.7));
-  const light = new THREE.DirectionalLight(0x9dbdff, 1.25);
+  const ocean = new THREE.Mesh(surface, new THREE.MeshPhongMaterial({ shininess: 12 }));
+  scene.add(ocean, new THREE.HemisphereLight(0xffffff, 0x999999, 1.7));
+  const light = new THREE.DirectionalLight(0xffffff, 1.25);
   light.position.set(2, 4, 3);
   scene.add(light);
 
   const dots = new THREE.Points(
     new THREE.BufferGeometry().setFromPoints(landDots()),
-    new THREE.PointsMaterial({ color: 0xc2d4fc, size: 0.015, opacity: 0.88, transparent: true }),
+    new THREE.PointsMaterial({ size: 0.015, opacity: 0.88, transparent: true }),
   );
   scene.add(dots);
 
-  const updateEffects = makeRouteEffects(scene, origin, destinations);
+  const effects = makeRouteEffects(scene, origin, destinations);
 
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
@@ -184,11 +204,22 @@ export function mountRouteGlobe(
   controls.update();
 
   const draw = () => renderer.render(scene, camera);
+  const applyTheme = () => {
+    const colors = readGlobeColors();
+    ocean.material.color.copy(colors.ocean);
+    dots.material.color.copy(colors.land);
+    effects.setColors(colors);
+  };
+  applyTheme();
+  const unsubscribeTheme = subscribeTheme(() => {
+    applyTheme();
+    draw();
+  });
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let onScreen = typeof IntersectionObserver !== 'function';
   let frame = 0;
   const animate = (time: number) => {
-    updateEffects(time, true);
+    effects.update(time, true);
     draw();
     frame = requestAnimationFrame(animate);
   };
@@ -198,7 +229,7 @@ export function mountRouteGlobe(
     } else {
       cancelAnimationFrame(frame);
       frame = 0;
-      updateEffects(0, false);
+      effects.update(0, false);
       if (onScreen && !document.hidden) draw();
     }
   };
@@ -255,6 +286,7 @@ export function mountRouteGlobe(
   resize();
 
   return () => {
+    unsubscribeTheme();
     observer.disconnect();
     visibilityObserver?.disconnect();
     document.removeEventListener('visibilitychange', syncMotion);

@@ -1,3 +1,4 @@
+const sharp = require('sharp');
 const { test, expect, installBusinessScene } = require('./business-test');
 const { useIsolatedBusinessServer } = require('./isolated-server');
 const { AVATAR, PASSWORD, CLOUD, wave } = require('./fixtures');
@@ -231,6 +232,39 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await inbox.mouse.move(x + 72, y, { steps: 6 });
     await inbox.mouse.up();
     expect((await canvas.screenshot()).equals(beforeDrag)).toBe(false);
+
+    // 比对不透明球面中心的像素，确认换色发生在地球材质而非页面背景。
+    const readGlobeCenter = async () => {
+      const png = await canvas.screenshot();
+      const { width, height } = await sharp(png).metadata();
+      return [
+        ...(await sharp(png)
+          .extract({
+            left: Math.floor(width / 2),
+            top: Math.floor(height / 2),
+            width: 1,
+            height: 1,
+          })
+          .removeAlpha()
+          .raw()
+          .toBuffer()),
+      ];
+    };
+    const lightCenter = await readGlobeCenter();
+    await inbox.evaluate(() =>
+      window.dispatchEvent(new CustomEvent('omc:theme-preference', { detail: 'dark' })),
+    );
+    await expect(inbox.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect
+      .poll(async () => {
+        const darkCenter = await readGlobeCenter();
+        return lightCenter.reduce((total, value, index) => total + value - darkCenter[index], 0);
+      })
+      .toBeGreaterThan(100);
+    await inbox.evaluate(() =>
+      window.dispatchEvent(new CustomEvent('omc:theme-preference', { detail: 'light' })),
+    );
+    await expect.poll(readGlobeCenter).toEqual(lightCenter);
 
     const summary = inbox.getByText('1 条航线 · 2 封信');
     await expect(summary).toBeVisible();
