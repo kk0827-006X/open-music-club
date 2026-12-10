@@ -14,13 +14,13 @@
   padding-bottom: 16px;
   border-bottom: 1px solid var(--hairline);
 }
-.friends-views {
+:is(.friends-views, .fp-studio-switch) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px clamp(12px, 3cqi, 36px);
 }
-.friends-views button {
+:is(.friends-views, .fp-studio-switch) button {
   min-height: 42px;
   padding: 6px 0 8px;
   border: 0;
@@ -33,10 +33,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.friends-views button:is(:hover, [aria-pressed='true']) {
+:is(.friends-views, .fp-studio-switch) button:is(:hover, [aria-pressed='true']) {
   color: var(--ink);
 }
-.friends-views button[aria-pressed='true'] {
+:is(.friends-views, .fp-studio-switch) button[aria-pressed='true'] {
   border-bottom-color: var(--amber);
 }
 .friends-panel .user-dialog-actions {

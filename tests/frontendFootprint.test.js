@@ -397,7 +397,7 @@ it('卡片下载只序列化 React SVG，转义标题并及时撤销临时地址
       await h.click('[data-fp-download]');
       assert.equal(created.length, 1);
       assert.deepEqual(revoked, ['blob:isolated-card']);
-      assert.equal(h.query('.fp-card-mini script'), null);
+      assert.equal(h.query('.accordion-gallery script'), null);
     });
   } finally {
     if (oldCreate) Object.defineProperty(URL, 'createObjectURL', oldCreate);
@@ -698,7 +698,7 @@ it('已保存卡片不可编辑，操作图标只在展开卡片的弹窗中', a
       ['share', 'share'],
       ['delete-card', 'trash'],
     ]) {
-      assert.equal(h.query(`.fp-card-chip [data-fp-${action}]`), null);
+      assert.equal(h.query(`.accordion-gallery [data-fp-${action}]`), null);
       assert.ok(h.query(`.fp-saved-card-actions [data-fp-${action}] svg[data-ui-icon="${icon}"]`));
     }
   });

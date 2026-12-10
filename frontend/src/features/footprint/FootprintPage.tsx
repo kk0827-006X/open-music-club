@@ -5,7 +5,7 @@ import { SquareView } from './SquareView.tsx';
 import { MilestoneView } from './MilestoneView.tsx';
 import { CardEditor } from './CardEditor.tsx';
 import { CardRecordPicker } from './CardRecordPicker.tsx';
-import { CardShelfItem } from './CardShelfItem.tsx';
+import { CardShelf } from './CardShelf.tsx';
 import { useCardStyles } from './use-card-styles.ts';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { IconButton, Modal, ModalAction } from '../../shared/react/ui.tsx';
@@ -603,24 +603,19 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                   </div>
                   <section
                     id="fp-studio-cards"
-                    className="fp-panel fp-studio-pane"
+                    className="fp-view fp-studio-pane"
                     hidden={studioView !== 'cards'}
                   >
                     <h4>我做过的卡片（{cardTotal}）</h4>
-                    <div className="fp-card-shelf">
-                      {cards.map((card) => (
-                        <CardShelfItem
-                          key={card.id}
-                          card={card}
-                          offset={offset}
-                          published={published.includes(card.id)}
-                          onOpen={(trigger) => {
-                            opener.current = trigger;
-                            setPreview(card);
-                          }}
-                        />
-                      ))}
-                    </div>
+                    <CardShelf
+                      cards={cards}
+                      offset={offset}
+                      published={published}
+                      onOpen={(card, trigger) => {
+                        opener.current = trigger;
+                        setPreview(card);
+                      }}
+                    />
                     {!cards.length && !loading && <p className="fp-empty">还没有生成过卡片</p>}
                     {more(cards.length, cardTotal, '加载更多卡片')}
                   </section>

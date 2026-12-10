@@ -53,7 +53,16 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   const recordsPage = page.locator('#fp-studio-records');
   const cardsPage = page.locator('#fp-studio-cards');
   await expect(recordsTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(recordsTab).toHaveCSS('border-bottom-width', '2px');
+  await expect(recordsTab).toHaveCSS('border-top-width', '0px');
+  await expect(recordsTab).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(cardsPage).toBeHidden();
+  const recordList = recordsPage.locator('.fp-picker-list');
+  const firstRecord = recordList.locator('li').first();
+  await expect(recordsPage.locator('.fp-picker')).toHaveCSS('border-top-width', '0px');
+  await expect(recordList).toHaveCSS('border-top-style', 'solid');
+  await expect(firstRecord).toHaveCSS('border-bottom-style', 'solid');
+  await expect(firstRecord.locator('label')).toHaveCSS('min-height', '66px');
   const pickToday = page.getByRole('button', { name: '全选今日已听', exact: true });
   const generate = page.getByRole('button', { name: '生成回忆卡片', exact: true });
   for (const property of ['border-top-style', 'border-top-left-radius', 'padding-inline-start']) {
@@ -69,6 +78,8 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expect(cardsTab).toHaveAttribute('aria-pressed', 'true');
   await expect(cardsPage).toBeVisible();
   await expect(recordsPage).toBeHidden();
+  await expect(cardsPage).toHaveCSS('border-top-width', '0px');
+  await expect(cardsPage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(cardsPage).toContainText('还没有生成过卡片');
   await recordsTab.click();
   await expect(recordsPage.locator('[data-fp-pick]:checked')).toHaveCount(53);
@@ -137,8 +148,10 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expect(recordsPage).toBeHidden();
   const shelfCard = page.locator(`[data-fp-open-card="${id}"]`);
   await expect(shelfCard).toBeFocused();
-  const shelf = page.locator('.fp-card-chip').filter({ has: shelfCard });
+  const shelf = page.getByRole('group', { name: '回忆卡片画廊' });
   await expect(shelf.getByRole('button')).toHaveCount(1);
+  await expect(shelfCard).toHaveCSS('border-top-width', '0px');
+  await expect(shelfCard).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Enter');
   await expect(savedArtwork).toBeVisible();
   await page.keyboard.press('Tab');
@@ -156,9 +169,31 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expect(savedArtwork).toBeVisible();
   const posts = await (await client.get('/api/footprint/posts/mine')).json();
   const postId = posts.posts[0].id;
+  const seededCard = await write('/api/footprint/cards', {
+    title: '另一张回忆卡片',
+    eventIds: stored.cards[0].eventIds.slice(0, 1),
+  });
+  expect(seededCard.ok()).toBeTruthy();
   await page.reload();
   await page.locator('[data-fp-tab="studio"]').click();
   await cardsTab.click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const otherCard = shelf.getByRole('button', { name: '另一张回忆卡片' });
+  await expect(otherCard).toHaveAttribute('aria-current', 'true');
+  await expect(shelf).toHaveCSS('flex-direction', 'column');
+  const expandedHeight = (await otherCard.boundingBox()).height;
+  expect(expandedHeight).toBeGreaterThan((await shelfCard.boundingBox()).height);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(shelf).toHaveCSS('flex-direction', 'row');
+  await shelfCard.hover();
+  await expect(shelfCard).toHaveAttribute('aria-current', 'true');
+  expect((await shelfCard.boundingBox()).width).toBeGreaterThan(
+    (await otherCard.boundingBox()).width,
+  );
+  await shelfCard.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(otherCard).toBeFocused();
+  await expect(otherCard).toHaveAttribute('aria-current', 'true');
   await expectTracksAboveTitle(shelfCard.locator('svg'));
   await shelfCard.click();
   await expect(savedArtwork).toHaveAttribute('data-card-palette', 'sky');
