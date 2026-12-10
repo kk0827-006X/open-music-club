@@ -74,16 +74,17 @@ const flightDuration = 1550;
 const rippleDuration = 920;
 
 function readGlobeColors() {
-  const { resolved } = getThemeState();
-  const paper = new THREE.Color(themeColor('--paper'));
-  const ink = new THREE.Color(themeColor('--ink'));
-  const accent = new THREE.Color(themeColor('--amber'));
-  return {
-    ocean: paper.lerp(ink, resolved === 'dark' ? 0.025 : 0.15),
-    land: new THREE.Color(themeColor('--muted')),
-    accent,
-    highlight: accent.clone().lerp(ink, 0.24),
+  const colors = {
+    ocean: new THREE.Color(themeColor('--post-globe-ocean')),
+    land: new THREE.Color(themeColor('--post-globe-land')),
+    accent: new THREE.Color(themeColor('--post-globe-accent')),
+    highlight: new THREE.Color(themeColor('--post-globe-highlight')),
   };
+  if (getThemeState().resolved === 'dark') {
+    colors.ocean.lerp(colors.highlight, 0.025);
+    colors.highlight.lerp(colors.accent, 0.76);
+  }
+  return colors;
 }
 
 function makeRouteEffects(scene: THREE.Scene, origin: PostCity, destinations: PostCity[]) {
@@ -199,9 +200,32 @@ export function mountRouteGlobe(
   host.append(canvas);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
-  controls.enableZoom = false;
+  controls.minDistance = 2.8;
+  controls.maxDistance = 6;
   controls.enableDamping = false;
   controls.update();
+
+  const wheelRay = new THREE.Raycaster();
+  const wheelPointer = new THREE.Vector2();
+  const globeSurface = new THREE.Sphere(new THREE.Vector3(), 1);
+  const limitWheelZoom = (event: WheelEvent) => {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const distance = controls.getDistance();
+    const atLimit =
+      event.deltaY < 0
+        ? distance <= controls.minDistance + 0.001
+        : distance >= controls.maxDistance - 0.001;
+    wheelPointer.set(
+      ((event.clientX - left) * 2) / width - 1,
+      1 - ((event.clientY - top) * 2) / height,
+    );
+    wheelRay.setFromCamera(wheelPointer, camera);
+    // 画布留白和缩放端点交还给页面滚动。
+    if (!event.deltaY || atLimit || !wheelRay.ray.intersectsSphere(globeSurface)) {
+      event.stopImmediatePropagation();
+    }
+  };
+  canvas.addEventListener('wheel', limitWheelZoom, true);
 
   const draw = () => renderer.render(scene, camera);
   const applyTheme = () => {
@@ -293,6 +317,7 @@ export function mountRouteGlobe(
     reducedMotion.removeEventListener('change', syncMotion);
     cancelAnimationFrame(frame);
     controls.dispose();
+    canvas.removeEventListener('wheel', limitWheelZoom, true);
     host.removeEventListener('keydown', turnWithKeyboard);
     canvas.removeEventListener('webglcontextlost', loseContext);
     const geometries = new Set<THREE.BufferGeometry>();

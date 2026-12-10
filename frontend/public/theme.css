@@ -18,6 +18,10 @@
   --muted: #77776f;
   --hairline: rgba(32, 33, 30, 0.2);
   --amber: #b77922;
+  --post-globe-ocean: #303531;
+  --post-globe-land: #d5d0ba;
+  --post-globe-accent: #f07a39;
+  --post-globe-highlight: #ffac67;
   --on-action: #f4f2ec;
   --danger: #a34832;
   --success: #879276;
@@ -324,6 +328,10 @@
   --muted: #a2abae;
   --hairline: rgba(182, 193, 198, 0.24);
   --amber: #d9aa6b;
+  --post-globe-ocean: var(--paper);
+  --post-globe-land: var(--muted);
+  --post-globe-accent: var(--amber);
+  --post-globe-highlight: var(--ink);
   --on-action: #161c1f;
   --danger: #ed9b86;
   --success: #b1c39d;

@@ -48,7 +48,7 @@ function Globe({ origin, routes }: { origin: PostCity; routes: CityRoute[] }) {
         ref={hostRef}
         className="post-route-globe"
         role="region"
-        aria-label="笔友航线总览，拖动或按方向键旋转地球"
+        aria-label="笔友航线总览，拖动或按方向键旋转，鼠标滚轮缩放地球"
         tabIndex={status === 'ready' ? 0 : undefined}
         hidden={status !== 'ready'}
       />

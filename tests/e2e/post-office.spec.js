@@ -251,20 +251,28 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
       ];
     };
     const lightCenter = await readGlobeCenter();
+    expect(lightCenter[1]).toBeGreaterThan(lightCenter[2]);
     await inbox.evaluate(() =>
       window.dispatchEvent(new CustomEvent('omc:theme-preference', { detail: 'dark' })),
     );
     await expect(inbox.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect
-      .poll(async () => {
-        const darkCenter = await readGlobeCenter();
-        return lightCenter.reduce((total, value, index) => total + value - darkCenter[index], 0);
-      })
-      .toBeGreaterThan(100);
+    await expect.poll(readGlobeCenter).not.toEqual(lightCenter);
     await inbox.evaluate(() =>
       window.dispatchEvent(new CustomEvent('omc:theme-preference', { detail: 'light' })),
     );
     await expect.poll(readGlobeCenter).toEqual(lightCenter);
+
+    const beforeZoom = await canvas.screenshot();
+    const zoomBounds = await canvas.boundingBox();
+    await inbox.mouse.move(
+      zoomBounds.x + zoomBounds.width / 2,
+      zoomBounds.y + zoomBounds.height / 2,
+    );
+    await inbox.mouse.wheel(0, -240);
+    await expect.poll(async () => (await canvas.screenshot()).equals(beforeZoom)).toBe(false);
+    const zoomedIn = await canvas.screenshot();
+    await inbox.mouse.wheel(0, 240);
+    await expect.poll(async () => (await canvas.screenshot()).equals(zoomedIn)).toBe(false);
 
     const summary = inbox.getByText('1 条航线 · 2 封信');
     await expect(summary).toBeVisible();
