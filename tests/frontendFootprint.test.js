@@ -412,7 +412,11 @@ it('同一回忆卡片的列表与预览渐变独立，跨时区表示保持配�
     const makeCard = (playedAt) => ({
       ...card,
       title: '🎵'.repeat(32),
-      data: { ...card.data, tracks: [{ ...event, playedAt }] },
+      data: {
+        ...card.data,
+        tracks: Array.from({ length: 6 }, () => ({ ...event, playedAt })),
+        notes: [{ content: '第一段随笔' }, { content: '第二段随笔' }],
+      },
     });
     await h.render(
       h.React.createElement(
@@ -436,6 +440,10 @@ it('同一回忆卡片的列表与预览渐变独立，跨时区表示保持配�
       }
       assert.ok(svg.textContent.includes('🎵'.repeat(14)));
       assert.doesNotMatch(svg.textContent, /\uFFFD/);
+      const lines = [...svg.querySelectorAll('text')];
+      const titleLine = lines.find((line) => line.textContent.startsWith('🎵'));
+      const secondNote = lines.find((line) => line.textContent.includes('第二段随笔'));
+      assert.ok(Number(titleLine.getAttribute('y')) > Number(secondNote.getAttribute('y')));
     }
   });
 });

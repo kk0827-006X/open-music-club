@@ -19,34 +19,30 @@ export function cardPalette(card: CardData, offset: number) {
   return 'lilac';
 }
 
-// 复现原卡片的内容密度、随笔留白及 500–740 高度范围。
+// 标题最多两行，每行按字符截取，避免拆开代理对。
+export function cardTitleLines(title: string) {
+  const characters = Array.from(title.trim() || '我的听歌回忆');
+  const first = characters.slice(0, 14).join('');
+  if (characters.length <= 14) return [first];
+  const truncated = characters.length > 28;
+  return [first, characters.slice(14, truncated ? 27 : 28).join('') + (truncated ? '…' : '')];
+}
+
 export function cardLayout(card: CardData) {
   const notes = card.data.notes.slice(0, 2);
   const tracks = card.data.tracks.slice(0, notes.length ? 5 : 6);
   const dense = tracks.length > 4;
-  const step = dense ? 42 : tracks.length > 2 ? 50 : 62;
-  const noteSize = dense ? 12.5 : 14;
-  const contentHeight =
-    tracks.length * step + (notes.length ? 8 + notes.length * (noteSize + 12) : 0);
-  const needed = 232 + contentHeight + 46 + 132;
-  const height = Math.min(740, Math.max(500, needed));
-  const characters = Array.from(card.title.trim() || '我的听歌回忆');
-  const titleLines = [characters.slice(0, 14).join('')];
-  if (characters.length > 14) {
-    titleLines.push(characters.slice(14, 28).join('') + (characters.length > 28 ? '…' : ''));
-  }
   return {
     tracks,
     notes,
-    step,
-    noteSize,
-    height,
-    titleLines,
+    step: dense ? 48 : 56,
+    noteSize: dense ? 12.5 : 14,
+    height: 730,
+    titleLines: cardTitleLines(card.title),
     titleSize: dense ? 14.5 : tracks.length > 2 ? 16.5 : 19,
     artistSize: dense ? 11.5 : tracks.length > 2 ? 12.5 : 13.5,
     badgeRadius: dense ? 11 : tracks.length > 2 ? 12 : 14,
-    listTop: 232 + (height - needed) / 2,
-    footer: height - 132,
+    listTop: 125,
   };
 }
 

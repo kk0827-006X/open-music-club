@@ -4,6 +4,20 @@ useIsolatedBusinessServer(test, 4332);
 const { PASSWORD } = require('./fixtures');
 test.use({ deviceScaleFactor: 1 });
 
+async function expectTracksAboveTitle(svg) {
+  await expect(svg).toBeVisible();
+  const [track, title, height] = await svg.evaluate((node) => {
+    const texts = [...node.querySelectorAll('text')];
+    return [
+      Number(texts.find((text) => text.textContent === '配色验收歌曲').getAttribute('y')),
+      Number(texts.find((text) => text.textContent === '反光回忆卡片').getAttribute('y')),
+      node.viewBox.baseVal.height,
+    ];
+  });
+  expect(track / height).toBeLessThan(0.45);
+  expect(title / height).toBeGreaterThan(0.65);
+}
+
 // 使用真实隔离 SQLite/API/Session，仅替换图形负载与外部封面。
 test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   const errors = [];
@@ -44,8 +58,10 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expect(editor).toBeHidden();
   await expect(page.locator('[data-fp-generate]')).toBeFocused();
   await page.locator('[data-fp-generate]').click();
+  await editor.locator('[data-fp-title]').fill('反光回忆卡片');
   await page.getByRole('radio', { name: '玫瑰奶昔' }).check();
   await expect(page.locator('.fp-card-preview svg')).toHaveAttribute('data-card-palette', 'rose');
+  await expectTracksAboveTitle(editor.locator('.fp-card-preview svg'));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const draftSurface = editor.locator('.fp-reflective-surface');
   await draftSurface.hover({ position: { x: 100, y: 50 } });
@@ -67,6 +83,7 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await page.reload();
   await page.locator('[data-fp-tab="studio"]').click();
   await expect(page.locator('.fp-card-mini .fp-reflective-surface').first()).toBeVisible();
+  await expectTracksAboveTitle(page.locator('.fp-card-mini svg').first());
   await page.locator(`[data-fp-open-card="${id}"]`).click();
   await expect(page.getByRole('radio', { name: '薄荷气泡' })).toBeChecked();
   await expect(page.locator('.fp-card-preview svg')).toHaveAttribute('data-card-palette', 'mint');
@@ -81,8 +98,10 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await page.locator('[data-fp-tab="square"]').click();
   const post = page.locator(`[data-fp-open-post="${postId}"]`);
   await expect(post.locator('.fp-reflective-surface')).toBeVisible();
+  await expectTracksAboveTitle(post.locator('svg'));
   await post.click();
   await expect(page.locator('.fp-detail-card .fp-reflective-surface')).toBeVisible();
+  await expectTracksAboveTitle(page.locator('.fp-detail-card svg'));
 
   expect(errors).toEqual([]);
 });

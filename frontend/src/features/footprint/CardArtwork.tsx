@@ -11,7 +11,7 @@ const clip = (value: string, size: number) => {
   return characters.length > size ? `${characters.slice(0, size).join('')}…` : value;
 };
 
-// 保留来源卡片排版，用 React 文本节点转义；渐变按组件实例隔离，预览和列表不会串色。
+// 完整卡面由同一 SVG 用于网页和下载，渐变按组件实例隔离。
 export const CardArtwork = forwardRef<
   SVGSVGElement,
   { card: Pick<MemoryCard, 'title' | 'data'>; offset: number }
@@ -29,9 +29,10 @@ export const CardArtwork = forwardRef<
     artistSize,
     badgeRadius,
     listTop,
-    footer,
   } = cardLayout(card);
   const notesTop = listTop + tracks.length * step;
+  const footer = height - 124;
+  const titleBaseline = footer - 46;
   const artwork = (
     <svg
       ref={ref}
@@ -47,32 +48,22 @@ export const CardArtwork = forwardRef<
     >
       <CardBackdrop uid={uid} height={height} />
       <rect
-        x="16"
-        y="16"
-        width="448"
-        height={height - 32}
-        rx="15"
+        x="6"
+        y="6"
+        width="468"
+        height={height - 12}
+        rx="18"
         fill="none"
         stroke="var(--fp-card-white)"
         strokeOpacity=".7"
         strokeWidth="1.5"
-      />
-      <rect
-        x="24"
-        y="24"
-        width="432"
-        height={height - 48}
-        rx="10"
-        fill="none"
-        stroke="var(--fp-card-accent)"
-        strokeOpacity=".18"
       />
       <g fill="var(--fp-card-accent)" opacity=".26" aria-hidden="true">
         {[7, 13, 21, 9, 16, 24, 11, 18, 8, 14, 22, 9].map((barHeight, index) => (
           <rect
             key={index}
             x={328 + index * 9}
-            y={footer - 18 - barHeight}
+            y={titleBaseline - 66 - barHeight}
             width="3.4"
             height={barHeight}
             rx="1.7"
@@ -94,32 +85,15 @@ export const CardArtwork = forwardRef<
       <text x="436" y="64" textAnchor="end" fill="var(--fp-card-muted)" fontSize="10.5">
         {formatDate(data.period.from, offset)} — {formatDate(data.period.to, offset)}
       </text>
-      {titleLines.map((line, index) => (
-        <text
-          key={index}
-          x="44"
-          y={118 + index * 32}
-          fill="var(--fp-card-ink)"
-          fontSize="25"
-          fontWeight="700"
-          letterSpacing=".4"
-        >
-          {line}
-        </text>
-      ))}
-      <line x1="44" y1="176" x2="436" y2="176" stroke="var(--fp-card-accent)" strokeOpacity=".26" />
       <text
         x="44"
-        y="202"
+        y="96"
         fill="var(--fp-card-muted)"
         fontSize="9.5"
         letterSpacing="2.4"
         fontWeight="600"
       >
-        精选片段 / SELECTED TRACKS
-      </text>
-      <text x="436" y="202" textAnchor="end" fill="var(--fp-card-accent)" fontSize="10">
-        {data.trackCount} 段声音
+        精选曲目 / SELECTED TRACKS
       </text>
       {tracks.map((track, index) => {
         const y = listTop + index * step;
@@ -178,6 +152,21 @@ export const CardArtwork = forwardRef<
           </g>
         );
       })}
+      {titleLines.map((line, index) => (
+        <text
+          key={index}
+          x="44"
+          y={titleBaseline - (titleLines.length - 1 - index) * 34}
+          fill="var(--fp-card-ink)"
+          fontSize="28"
+          fontWeight="700"
+        >
+          {line}
+        </text>
+      ))}
+      <text x="44" y={titleBaseline + 27} fill="var(--fp-card-muted)" fontSize="14">
+        {data.trackCount} 段播放记录 · {cardDuration(data.totalDurationMs)}
+      </text>
       <line
         x1="44"
         y1={footer}
@@ -186,36 +175,25 @@ export const CardArtwork = forwardRef<
         stroke="var(--fp-card-accent)"
         strokeOpacity=".26"
       />
-      <text x="44" y={footer + 42} fill="var(--fp-card-ink)" fontSize="27" fontWeight="700">
-        {data.trackCount}
-      </text>
-      <text x="44" y={footer + 62} fill="var(--fp-card-muted)" fontSize="10.5">
-        段播放记录
-      </text>
-      <text x="186" y={footer + 42} fill="var(--fp-card-ink)" fontSize="24" fontWeight="700">
-        {cardDuration(data.totalDurationMs)}
-      </text>
-      <text x="186" y={footer + 62} fill="var(--fp-card-muted)" fontSize="10.5">
-        陪伴时长
-      </text>
+      {data.highlight && (
+        <>
+          <text x="44" y={footer + 28} fill="var(--fp-card-muted)" fontSize="11">
+            听得最多 · {data.highlight.plays} 次
+          </text>
+          <text x="44" y={footer + 54} fill="var(--fp-card-ink)" fontSize="17" fontWeight="650">
+            {clip(data.highlight.title, 14)}
+          </text>
+        </>
+      )}
       <text
         x="436"
-        y={footer + 40}
+        y={footer + 79}
         textAnchor="end"
-        fill="var(--fp-card-ink)"
-        fontSize="15.5"
-        fontWeight="650"
+        fill="var(--fp-card-muted)"
+        fontSize="9"
+        letterSpacing="2.2"
       >
-        {clip(data.highlight?.title || '—', 6)}
-      </text>
-      <text x="436" y={footer + 62} textAnchor="end" fill="var(--fp-card-muted)" fontSize="10.5">
-        听得最多{data.highlight ? ` · ${data.highlight.plays} 次` : ''}
-      </text>
-      <text x="44" y={footer + 92} fill="var(--fp-card-muted)" fontSize="9" letterSpacing="2.2">
         OPEN MUSIC CLUB
-      </text>
-      <text x="436" y={footer + 92} textAnchor="end" fill="var(--fp-card-muted)" fontSize="9.5">
-        听歌回忆
       </text>
     </svg>
   );
