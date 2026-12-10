@@ -148,6 +148,12 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expect(recordsPage).toBeHidden();
   const shelfCard = page.locator(`[data-fp-open-card="${id}"]`);
   await expect(shelfCard).toBeFocused();
+  await expect(shelfCard).toHaveAccessibleName('反光回忆卡片');
+  await expect(shelfCard.locator(':scope > span')).toHaveCount(1);
+  expect((await shelfCard.boundingBox()).height).toBeCloseTo(
+    (await shelfCard.locator('svg').boundingBox()).height,
+    0,
+  );
   const shelf = page.getByRole('group', { name: '回忆卡片画廊' });
   await expect(shelf.getByRole('button')).toHaveCount(1);
   await expect(shelfCard).toHaveCSS('border-top-width', '0px');
@@ -191,11 +197,29 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   expect(narrowArtwork.width / narrowArtwork.height).toBeCloseTo(480 / 730, 2);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(panels).toHaveCount(5);
-  await expect(shelf.locator('.accordion-gallery')).toHaveCount(1);
-  await previous.click();
-  await expect(shelfCard).toHaveAttribute('aria-current', 'true');
-  await next.click();
+  const gallery = shelf.locator('.accordion-gallery');
+  await expect(gallery).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(firstCard).toHaveCSS('transition-duration', '0.72s');
+  await previous.scrollIntoViewIfNeeded();
+  await page.mouse.move(4, 4);
+  await firstCard.evaluate((button) => button.focus({ preventScroll: true }));
   await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await previous.press('Enter');
+  await expect(shelfCard).toHaveAttribute('aria-current', 'true');
+  await expect
+    .poll(() =>
+      gallery.evaluate((track) =>
+        track.getAnimations().some((animation) => animation.effect.getTiming().duration === 500),
+      ),
+    )
+    .toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await next.press('Enter');
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  const collapsedArtwork = await secondCard.locator('svg').boundingBox();
+  const collapsedFrame = await secondCard.locator('.ag-panel__frame').boundingBox();
+  expect(collapsedArtwork.width).toBeGreaterThan(collapsedFrame.width);
   await secondCard.hover();
   await expect(secondCard).toHaveAttribute('aria-current', 'true');
   await expect
@@ -206,10 +230,13 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   const frame = await secondCard.locator('.ag-panel__frame').boundingBox();
   const artwork = await secondCard.locator('svg').boundingBox();
   expect(artwork.width / artwork.height).toBeCloseTo(480 / 730, 2);
-  expect(artwork.y).toBeGreaterThanOrEqual(frame.y);
-  expect(artwork.y + artwork.height).toBeLessThanOrEqual(frame.y + frame.height);
-  expect(artwork.x).toBeGreaterThanOrEqual(frame.x);
-  expect(artwork.x + artwork.width).toBeLessThanOrEqual(frame.x + frame.width);
+  expect(artwork.width).toBeCloseTo(collapsedArtwork.width, 0);
+  expect(artwork.height).toBeCloseTo(collapsedArtwork.height, 0);
+  expect(artwork.x).toBeCloseTo(frame.x, 0);
+  expect(artwork.y).toBeCloseTo(frame.y, 0);
+  expect(artwork.width).toBeCloseTo(frame.width, 0);
+  expect(artwork.height).toBeCloseTo(frame.height, 0);
+  await expect(secondCard).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.mouse.move(4, 4);
   await firstCard.focus();
   await firstCard.scrollIntoViewIfNeeded();

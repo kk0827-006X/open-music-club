@@ -1,123 +1,67 @@
 .ag-carousel__viewport {
+  container-type: inline-size;
   overflow: clip;
   overscroll-behavior-x: contain;
 }
 .accordion-gallery {
   --ag-height: clamp(260px, 38vw, 408px);
-  --ag-caption: 52px;
+  --ag-gap: 10px;
   --ag-radius: 12px;
-  --ag-duration: 420ms;
+  --ag-duration: 720ms;
+  --ag-card-width: min(
+    calc(var(--ag-height) * 480 / 730),
+    calc(100cqw - var(--ag-neighbors) * (var(--ag-gap) + 32px))
+  );
+  --ag-strip-width: min(
+    calc(var(--ag-card-width) * 0.72),
+    calc((100cqw - var(--ag-card-width)) / max(1, var(--ag-neighbors)) - var(--ag-gap))
+  );
   display: flex;
-  gap: 10px;
+  gap: var(--ag-gap);
   min-width: 0;
-  height: var(--ag-height);
-  perspective: 1400px;
+  height: calc(var(--ag-card-width) * 730 / 480);
   touch-action: pan-y;
   user-select: none;
   transform: translateX(var(--ag-drag, 0px));
 }
 .accordion-gallery .ag-panel {
   position: relative;
-  flex: var(--ag-grow) 1 0;
+  flex: none;
+  width: var(--ag-strip-width);
   min-width: 0;
   min-height: 0;
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: var(--ag-radius);
-  background: var(--color-surface-04);
+  background: transparent;
   text-align: start;
-  transform: rotateY(var(--ag-rotation));
-  transition:
-    flex-grow var(--ag-duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--ag-duration) ease;
+  transition: width var(--ag-duration) cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
 }
-.accordion-gallery .ag-panel:only-child {
-  max-width: calc((var(--ag-height) - var(--ag-caption)) * 480 / 730 + 16px);
-}
-.ag-panel__frame,
-.ag-panel__overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+.accordion-gallery .ag-panel[aria-current='true'] {
+  width: var(--ag-card-width);
 }
 .ag-panel__frame {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  container-type: size;
+  border-radius: var(--ag-radius);
+  pointer-events: none;
 }
 .ag-panel__media {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 50%;
-  width: max(100%, calc(100cqh * 480 / 730));
-  transform: translate(calc(-50% + var(--ag-drift)), -50%);
+  width: var(--ag-card-width);
+  transform: translateX(-50%);
   filter: grayscale(0.85);
-  transition:
-    transform var(--ag-duration) ease,
-    filter var(--ag-duration) ease;
-}
-.ag-panel__overlay {
-  background: linear-gradient(to top, #111d, #1112 45%, transparent 70%);
-  opacity: 0.7;
-  transition: opacity var(--ag-duration) ease;
-}
-.ag-panel__label {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  opacity: 0;
-  color: var(--ink);
-  transform: translateX(-10px);
-  transition:
-    opacity var(--ag-duration) ease,
-    transform var(--ag-duration) ease;
-  pointer-events: none;
-}
-.ag-panel__bar {
-  width: 3px;
-  height: 32px;
-  flex: 0 0 auto;
-  border-radius: 3px;
-  background: var(--amber);
-}
-.ag-panel__text {
-  min-width: 0;
-}
-.ag-panel__text :is(strong, small) {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ag-panel__text strong {
-  font-size: 0.86rem;
-}
-.ag-panel__text small {
-  margin-top: 3px;
-  font-size: 0.65rem;
-  color: var(--muted);
-}
-.ag-panel[aria-current='true'] .ag-panel__frame {
-  bottom: var(--ag-caption);
+  transition: filter var(--ag-duration) ease;
 }
 .ag-panel[aria-current='true'] .ag-panel__media {
-  width: min(calc(100% - 16px), calc((100cqh - 16px) * 480 / 730));
   filter: none;
 }
-.ag-panel[aria-current='true'] .ag-panel__overlay {
-  opacity: 0;
-}
-.ag-panel[aria-current='true'] .ag-panel__label {
-  opacity: 1;
-  transform: none;
-}
-.ag-panel:focus-visible .ag-panel__bar {
-  background: currentColor;
+.ag-panel:focus-visible .ag-panel__media {
+  filter: brightness(0.93);
 }
 .ag-carousel__controls {
   display: flex;
@@ -140,22 +84,11 @@
 @media (max-width: 680px) {
   .accordion-gallery {
     --ag-height: clamp(240px, 72vw, 340px);
-    gap: 6px;
-    perspective: none;
-  }
-  .accordion-gallery .ag-panel {
-    transform: none;
+    --ag-gap: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .accordion-gallery {
     --ag-duration: 0s;
-  }
-  .accordion-gallery .ag-panel,
-  .ag-panel__label {
-    transform: none;
-  }
-  .ag-panel__media {
-    transform: translate(-50%, -50%);
   }
 }

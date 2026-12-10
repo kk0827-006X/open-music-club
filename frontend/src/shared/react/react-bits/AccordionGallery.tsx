@@ -32,6 +32,7 @@ const subscribeNarrow = (notify: () => void) => {
 };
 const readNarrow = () => window.matchMedia(narrowQuery).matches;
 const wrap = (index: number, count: number) => ((index % count) + count) % count;
+const slideDuration = 500;
 type Direction = -1 | 1;
 type Drag = { pointerId: number; startX: number; startY: number; moved: boolean };
 
@@ -58,8 +59,6 @@ export function AccordionGallery({ items, onOpen }: Props) {
     0,
     visible.findIndex((item) => item.id === selected),
   );
-  const expandRatio = narrow ? 0.66 : 0.52;
-  const grow = visibleCount > 1 ? (expandRatio * (visibleCount - 1)) / (1 - expandRatio) : 1;
 
   function move(direction: Direction, focus = false) {
     if (count < 2) return;
@@ -77,7 +76,7 @@ export function AccordionGallery({ items, onOpen }: Props) {
     if (reduced || !navigation.direction) return;
     const animation = track.current?.animate?.(
       [{ transform: `translateX(${navigation.direction * 32}px)` }, { transform: 'translateX(0)' }],
-      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      { duration: slideDuration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     );
     return () => animation?.cancel();
   }, [navigation, reduced]);
@@ -126,7 +125,7 @@ export function AccordionGallery({ items, onOpen }: Props) {
     if (Math.abs(delta) < 10 || (!event.shiftKey && Math.abs(delta) <= Math.abs(event.deltaY)))
       return;
     const now = performance.now();
-    if (now - lastWheel.current < 260) return;
+    if (now - lastWheel.current < slideDuration) return;
     lastWheel.current = now;
     move(delta > 0 ? 1 : -1);
   }
@@ -136,6 +135,7 @@ export function AccordionGallery({ items, onOpen }: Props) {
       <div className="ag-carousel__viewport">
         <div
           className="accordion-gallery"
+          style={{ '--ag-neighbors': visibleCount - 1 } as CSSProperties}
           ref={track}
           onPointerDown={startDrag}
           onPointerMove={updateDrag}
@@ -155,13 +155,6 @@ export function AccordionGallery({ items, onOpen }: Props) {
         >
           {visible.map((item, index) => {
             const isActive = index === active;
-            const rotation = isActive ? 0 : index < active ? 6 : -6;
-            const drift = isActive ? 0 : Math.max(-1.5, Math.min(1.5, active - index)) * 8;
-            const style = {
-              '--ag-grow': isActive ? grow : 1,
-              '--ag-rotation': `${rotation}deg`,
-              '--ag-drift': `${drift}px`,
-            } as CSSProperties;
             return (
               <button
                 {...item.buttonData}
@@ -176,7 +169,6 @@ export function AccordionGallery({ items, onOpen }: Props) {
                 aria-current={isActive ? 'true' : undefined}
                 aria-label={item.label}
                 aria-description={item.description}
-                style={style}
                 onPointerMove={(event) => {
                   if (drag.current || event.pointerType !== 'mouse' || event.buttons !== 0) return;
                   const { clientX: x, clientY: y } = event;
@@ -195,14 +187,6 @@ export function AccordionGallery({ items, onOpen }: Props) {
               >
                 <span className="ag-panel__frame" aria-hidden="true">
                   <span className="ag-panel__media">{item.artwork}</span>
-                  <span className="ag-panel__overlay" />
-                </span>
-                <span className="ag-panel__label" aria-hidden="true">
-                  <span className="ag-panel__bar" />
-                  <span className="ag-panel__text">
-                    <strong>{item.label}</strong>
-                    <small>{item.description}</small>
-                  </span>
                 </span>
               </button>
             );
