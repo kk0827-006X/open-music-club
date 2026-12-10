@@ -347,6 +347,7 @@ test('申请审批 → 密码登录 → 绑定及验证 2FA → 混合队列真�
       await page.locator('[data-nav="footprint"]').click();
       await expect(page.locator('.fp-note')).toContainText(footprintNote);
       await page.locator('[data-fp-tab="studio"]').click();
+      await page.getByRole('button', { name: '查看回忆卡片', exact: true }).click();
       await expect(page.locator(`[data-fp-open-card="${memoryCardId}"]`)).toContainText(
         '隔离验收回忆卡片',
       );

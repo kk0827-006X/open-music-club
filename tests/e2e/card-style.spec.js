@@ -48,6 +48,12 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
 
   await page.goto('/footprint');
   await page.locator('[data-fp-tab="studio"]').click();
+  const recordsTab = page.getByRole('button', { name: '选择听歌记录', exact: true });
+  const cardsTab = page.getByRole('button', { name: '查看回忆卡片', exact: true });
+  const recordsPage = page.locator('#fp-studio-records');
+  const cardsPage = page.locator('#fp-studio-cards');
+  await expect(recordsTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(cardsPage).toBeHidden();
   const pickToday = page.getByRole('button', { name: '全选今日已听', exact: true });
   const generate = page.getByRole('button', { name: '生成回忆卡片', exact: true });
   for (const property of ['border-top-style', 'border-top-left-radius', 'padding-inline-start']) {
@@ -59,6 +65,13 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   }
   await pickToday.click();
   await expect(page.locator('[data-fp-pick]:checked')).toHaveCount(53);
+  await cardsTab.click();
+  await expect(cardsTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(cardsPage).toBeVisible();
+  await expect(recordsPage).toBeHidden();
+  await expect(cardsPage).toContainText('还没有生成过卡片');
+  await recordsTab.click();
+  await expect(recordsPage.locator('[data-fp-pick]:checked')).toHaveCount(53);
   await page.getByRole('button', { name: '取消今日全选', exact: true }).click();
   await expect(page.locator('[data-fp-pick]:checked')).toHaveCount(0);
   await pickToday.click();
@@ -120,6 +133,8 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   expect(stored.cards[0].data.style).toBe('sky');
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
+  await expect(cardsPage).toBeVisible();
+  await expect(recordsPage).toBeHidden();
   const shelfCard = page.locator(`[data-fp-open-card="${id}"]`);
   await expect(shelfCard).toBeFocused();
   const shelf = page.locator('.fp-card-chip').filter({ has: shelfCard });
@@ -143,6 +158,7 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   const postId = posts.posts[0].id;
   await page.reload();
   await page.locator('[data-fp-tab="studio"]').click();
+  await cardsTab.click();
   await expectTracksAboveTitle(shelfCard.locator('svg'));
   await shelfCard.click();
   await expect(savedArtwork).toHaveAttribute('data-card-palette', 'sky');
@@ -162,6 +178,7 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expectTracksAboveTitle(page.locator('.fp-detail-card svg'));
 
   await page.locator('[data-fp-tab="studio"]').click();
+  await cardsTab.click();
   await shelfCard.click();
   await actions.getByRole('button', { name: '删除卡片' }).click();
   await confirmation.getByRole('button', { name: '取消', exact: true }).click();

@@ -4,6 +4,7 @@ import { TimelineView } from './TimelineView.tsx';
 import { SquareView } from './SquareView.tsx';
 import { MilestoneView } from './MilestoneView.tsx';
 import { CardEditor } from './CardEditor.tsx';
+import { CardRecordPicker } from './CardRecordPicker.tsx';
 import { CardShelfItem } from './CardShelfItem.tsx';
 import { useCardStyles } from './use-card-styles.ts';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ import { useLatest } from '../../shared/react/hooks.ts';
 import { usePageMotion, useSectionTransition } from '../../shared/react/page-transitions.ts';
 import LineSidebar from '../../shared/react/LineSidebar.tsx';
 import { CollapsibleSidebarLayout } from '../../shared/react/CollapsibleSidebarLayout.tsx';
-import { safeCoverUrl, type MusicActions } from '../../shared/music.ts';
+import type { MusicActions } from '../../shared/music.ts';
 import {
   createFootprintClient,
   isFootprintAbort,
@@ -24,7 +25,7 @@ import {
   type FootprintOverview,
   type MemoryCard,
 } from '../../services/music/footprint.ts';
-import { formatClock, formatDate, siteOffset, toFootprintSong } from './format.ts';
+import { siteOffset, toFootprintSong } from './format.ts';
 type Tab = 'timeline' | 'milestone' | 'studio' | 'square';
 type Dialog = { kind: 'share'; card: MemoryCard } | { kind: 'card' | 'post'; id: number } | null;
 export interface FootprintPageHandle {
@@ -55,6 +56,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
     } = useSectionTransition(active);
     const latest = useLatest({ active, play, enqueue });
     const [tab, setTab] = useState<Tab>('timeline');
+    const [studioView, setStudioView] = useState<'records' | 'cards'>('records');
     const [squareFilter, setSquareFilter] = useState<'all' | 'mine'>('all');
     const [overview, setOverview] = useState<FootprintOverview | null>(null);
     const [viewerId, setViewerId] = useState<number>();
@@ -106,6 +108,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
       invalidate();
       transitionSection(() => {
         setTab(next);
+        if (next === 'studio') setStudioView('records');
         if (next === 'square' && tab !== 'square' && id === null) setSquareFilter('all');
         setPostId(id);
         setPageOffset(0);
@@ -293,7 +296,10 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
       title,
       selected,
       day: today?.day,
-      onSaved: () => setToday(undefined),
+      onSaved: () => {
+        setToday(undefined);
+        setStudioView('cards');
+      },
       mutate,
     });
     const dialogRef = useLatest(dialog || cardStyles.draft || preview);
@@ -307,11 +313,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
       [dialogRef],
     );
 
-    const dailyIds = useMemo(() => new Set(today?.events.map((event) => event.id)), [today]);
-    const studioEvents = today
-      ? [...today.events, ...events.filter((event) => !dailyIds.has(event.id))]
-      : events;
-    const selectedIds = new Set(selected);
     useEffect(() => {
       if (!active || tab !== 'studio') {
         if (cardStyles.draft) cardStyles.discard();
@@ -564,74 +565,47 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
               )}
               {postId === null && tab === 'studio' && (
                 <section className="fp-view fp-studio">
-                  <div className="fp-picker">
-                    <div className="fp-picker-head">
-                      <h4>选择听歌记录</h4>
-                      <span>{today ? selected.length : `${selected.length}/12`} 已选</span>
+                  <div className="fp-studio-switch" role="group" aria-label="回忆卡片页面">
+                    {(['records', 'cards'] as const).map((view) => (
                       <button
+                        key={view}
                         type="button"
-                        className="fp-ghost"
-                        data-fp-pick-today
-                        disabled={disabled}
-                        onClick={pickToday}
+                        data-fp-studio-view={view}
+                        aria-pressed={studioView === view}
+                        aria-controls={`fp-studio-${view}`}
+                        disabled={busy}
+                        onClick={() => setStudioView(view)}
                       >
-                        {today ? '取消今日全选' : '全选今日已听'}
+                        {view === 'records' ? '选择听歌记录' : '查看回忆卡片'}
                       </button>
-                    </div>
-                    <ul className="fp-picker-list">
-                      {studioEvents.map((event) => (
-                        <li key={event.id}>
-                          <label>
-                            <input
-                              type="checkbox"
-                              data-fp-pick={event.id}
-                              checked={selectedIds.has(event.id)}
-                              disabled={
-                                disabled ||
-                                (today
-                                  ? !dailyIds.has(event.id)
-                                  : !selectedIds.has(event.id) && selected.length >= 12)
-                              }
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setSelected((previous) =>
-                                  checked
-                                    ? today || previous.length < 12
-                                      ? [...previous, event.id]
-                                      : previous
-                                    : previous.filter((id) => id !== event.id),
-                                );
-                              }}
-                            />
-                            <img src={safeCoverUrl(event.coverUrl)} alt="" loading="lazy" />
-                            <span>
-                              <strong>{event.title}</strong>
-                              <small>
-                                {event.artist} · {formatDate(event.playedAt, offset)}{' '}
-                                {formatClock(event.playedAt, offset)}
-                              </small>
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                    {!events.length && !loading && <p className="fp-empty">还没有可选择的足迹</p>}
+                    ))}
                   </div>
-                  <div className="fp-studio-actions">
-                    <button
-                      type="button"
-                      data-fp-generate
-                      disabled={disabled || !selected.length}
-                      onClick={(event) => {
-                        opener.current = event.currentTarget;
+                  <div
+                    id="fp-studio-records"
+                    className="fp-view fp-studio-pane"
+                    hidden={studioView !== 'records'}
+                  >
+                    <CardRecordPicker
+                      events={events}
+                      todayEvents={today?.events}
+                      selected={selected}
+                      setSelected={setSelected}
+                      offset={offset}
+                      disabled={disabled}
+                      loading={loading}
+                      onPickToday={pickToday}
+                      onGenerate={(trigger) => {
+                        opener.current = trigger;
                         setTitle('我的听歌回忆');
                         void cardStyles.generate();
                       }}
-                    >
-                      生成回忆卡片
-                    </button>
+                    />
                   </div>
-                  <section className="fp-panel">
+                  <section
+                    id="fp-studio-cards"
+                    className="fp-panel fp-studio-pane"
+                    hidden={studioView !== 'cards'}
+                  >
                     <h4>我做过的卡片（{cardTotal}）</h4>
                     <div className="fp-card-shelf">
                       {cards.map((card) => (

@@ -392,6 +392,7 @@ it('卡片下载只序列化 React SVG，转义标题并及时撤销临时地址
         }),
       );
       await h.click('[data-fp-tab="studio"]');
+      await h.click('[data-fp-studio-view="cards"]');
       await h.click('[data-fp-open-card="9"]');
       await h.click('[data-fp-download]');
       assert.equal(created.length, 1);
@@ -688,6 +689,7 @@ it('已保存卡片不可编辑，操作图标只在展开卡片的弹窗中', a
     const api = client({ cards: async () => ({ total: 1, cards: [saved] }) });
     await h.render(h.React.createElement(FootprintPage, { active: true, client: api }));
     await h.click('[data-fp-tab="studio"]');
+    await h.click('[data-fp-studio-view="cards"]');
     await h.click('[data-fp-open-card="9"]');
     assert.equal(h.require('.fp-saved-card-art svg').dataset.cardPalette, 'rose');
     assert.equal(h.query('[data-fp-card-dialog] :is(input, fieldset)'), null);
