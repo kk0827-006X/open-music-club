@@ -360,9 +360,11 @@
   align-items: start;
 }
 .footprint-page .fp-card-chip {
+  display: grid;
+  gap: 8px;
   min-width: 0;
 }
-.footprint-page .fp-card-chip button {
+.footprint-page .fp-card-chip > [data-fp-open-card] {
   display: grid;
   gap: 8px;
   width: 100%;
@@ -374,11 +376,10 @@
   text-align: left;
   cursor: pointer;
 }
-.footprint-page .fp-card-chip button:hover,
-.footprint-page .fp-card-chip button[aria-pressed='true'] {
+.footprint-page .fp-card-chip > [data-fp-open-card]:hover {
   border-color: var(--amber);
 }
-.footprint-page .fp-card-chip button:focus-visible {
+.footprint-page .fp-card-chip > [data-fp-open-card]:focus-visible {
   background-color: var(--keyboard-focus-fill);
 }
 .footprint-page .fp-card-mini {
@@ -436,9 +437,49 @@
   background: var(--backdrop-user);
 }
 .footprint-page .fp-card-dialog {
-  width: min(620px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
+}
+.footprint-page .fp-card-dialog:has(> .fp-saved-card-art) {
+  width: min(420px, calc(100vw - 32px), calc((100dvh - 40px) * 0.6575));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.footprint-page .fp-card-dialog:has(> .fp-saved-card-art) > [data-modal-close] {
+  display: none;
+}
+.footprint-page .fp-card-dialog h3 {
+  padding-inline-end: 32px;
+  overflow-wrap: anywhere;
+}
+.footprint-page .fp-card-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  grid-template-areas: 'preview controls';
+  align-items: start;
+  gap: 24px;
+}
+.footprint-page .fp-card-editor-layout .fp-studio-side {
+  grid-area: controls;
+}
+.footprint-page .fp-card-editor-layout .fp-card-preview {
+  grid-area: preview;
+}
+@media (max-width: 660px) {
+  .footprint-page .fp-card-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'controls' 'preview';
+    gap: 16px;
+  }
+  .footprint-page .fp-card-editor-layout .fp-card-preview .fp-reflective-card {
+    margin-inline: auto;
+  }
 }
 .footprint-page .fp-dialog h3 {
   margin: 0 0 16px;
@@ -497,13 +538,9 @@
   border: 1px solid var(--hairline);
   border-radius: 8px;
 }
-.footprint-page .fp-style-picker legend,
-.footprint-page .fp-style-picker small {
+.footprint-page .fp-style-picker legend {
   color: var(--muted);
   font-size: 0.65rem;
-}
-.footprint-page .fp-style-picker small {
-  flex-basis: 100%;
 }
 .footprint-page .fp-style-picker label {
   display: flex;

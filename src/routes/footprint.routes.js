@@ -134,14 +134,7 @@ function createFootprintRouter({ database, timezoneOffsetMinutes } = {}) {
   };
   router.post('/cards/preview', createCard(true));
   router.post('/cards', createCard(false));
-  router.patch('/cards/:id/style', (req, res) => {
-    const id = idOf(req);
-    if (!id || !isCardStyle(req.body?.style)) return invalid(res, '卡片风格无效');
-    return res.json({
-      success: true,
-      card: service.updateCardStyle(req.user.id, id, req.body.style),
-    });
-  });
+  router.patch('/cards/:id/style', (_req, res) => fail(res, 410, '已保存的回忆卡片不可编辑'));
   router.get('/cards/:id', (req, res) => {
     const id = idOf(req);
     if (!id) return invalid(res, '卡片 ID 无效');

@@ -133,7 +133,7 @@ describe('音乐足迹安全与持久化', () => {
     return { card: ownCard, id: response.body.postId };
   }
 
-  it('卡片风格白名单、本人权限、快照保存与分享详情保持一致', async () => {
+  it('生成时校验风格，保存后无法改变本人卡面及分享快照', async () => {
     const eventId = await event();
     const created = await member
       .post('/api/footprint/cards')
@@ -146,9 +146,8 @@ describe('音乐足迹安全与持久化', () => {
       .patch(`/api/footprint/cards/${id}/style`)
       .send({ style: 'mint' })
       .expect(401);
-    await other.patch(`/api/footprint/cards/${id}/style`).send({ style: 'mint' }).expect(404);
+    await other.patch(`/api/footprint/cards/${id}/style`).send({ style: 'mint' }).expect(410);
     for (const style of ['bad', '#ffffff', null, {}, 3]) {
-      await member.patch(`/api/footprint/cards/${id}/style`).send({ style }).expect(400);
       await member
         .post('/api/footprint/cards')
         .send({ title: '无效', eventIds: [eventId], style })
@@ -158,23 +157,18 @@ describe('音乐足迹安全与持久化', () => {
       .post('/api/footprint/posts')
       .send({ cardId: id, caption: '' })
       .expect(201);
-    await member.patch(`/api/footprint/cards/${id}/style`).send({ style: 'mint' }).expect(200);
+    await member.patch(`/api/footprint/cards/${id}/style`).send({ style: 'mint' }).expect(410);
     const fresh = await member.get(`/api/footprint/cards/${id}`).expect(200);
-    assert.deepEqual(fresh.body.card.data, { ...snapshot, style: 'mint' });
+    assert.deepEqual(fresh.body.card.data, snapshot);
     assert.equal(
       JSON.parse(
         database.prepare('SELECT card_data_json FROM footprint_cards WHERE id=?').get(id)
           .card_data_json,
       ).style,
-      'mint',
+      'rose',
     );
     const detail = await other.get(`/api/footprint/posts/${shared.body.postId}`).expect(200);
-    assert.equal(detail.body.card.data.style, 'mint');
-    const automatic = await member
-      .patch(`/api/footprint/cards/${id}/style`)
-      .send({ style: 'auto' })
-      .expect(200);
-    assert.notEqual(automatic.body.card.data.style, 'auto');
+    assert.deepEqual(detail.body.card.data, snapshot);
   });
 
   it('广场只输出已发布摘要、社区统计与本人真实分页，撤下后统计同步', async () => {

@@ -257,7 +257,7 @@ it('React 卡片工坊最多选择十二条、生成预览，分享使用共享 
     assert.deepEqual(created, []);
     await h.click('[data-fp-save-card]');
     assert.equal(created[0][1].length, 12);
-    assert.ok(h.query('.fp-card-preview svg'));
+    assert.ok(h.query('.fp-saved-card-art svg'));
     await h.click('[data-fp-share]');
     await h.input('[name="caption"]', '十月的声音');
     await h.submit('[data-fp-dialog-form]');
@@ -392,11 +392,10 @@ it('卡片下载只序列化 React SVG，转义标题并及时撤销临时地址
         }),
       );
       await h.click('[data-fp-tab="studio"]');
-      await h.click('[data-fp-open-card="9"]');
       await h.click('[data-fp-download]');
       assert.equal(created.length, 1);
       assert.deepEqual(revoked, ['blob:isolated-card']);
-      assert.equal(h.query('.fp-card-preview script'), null);
+      assert.equal(h.query('.fp-card-mini script'), null);
     });
   } finally {
     if (oldCreate) Object.defineProperty(URL, 'createObjectURL', oldCreate);
@@ -680,60 +679,20 @@ it('足迹侧栏各子页不再重复展示介绍标题，保留计数、内容�
   });
 });
 
-it('独立风格组件保存已有卡片，失败保持原色，重新读取仍保留服务端风格', async () => {
-  let saved = { ...card, data: { ...card.data, style: 'rose' } };
-  let failure = false;
-  const api = client({
-    cards: async () => ({ total: 1, cards: [saved] }),
-    updateCardStyle: async (id, style) => {
-      assert.equal(id, card.id);
-      if (failure) throw new Error('保存失败');
-      saved = { ...saved, data: { ...saved.data, style } };
-      return saved;
-    },
-  });
+it('已保存卡片只展示快照，列表操作独立于纯卡面弹窗', async () => {
+  const saved = { ...card, data: { ...card.data, style: 'rose' } };
   await withReactHarness(async (h) => {
     const { default: FootprintPage } =
       await import('../frontend/src/features/footprint/FootprintPage.tsx');
+    const api = client({ cards: async () => ({ total: 1, cards: [saved] }) });
     await h.render(h.React.createElement(FootprintPage, { active: true, client: api }));
     await h.click('[data-fp-tab="studio"]');
     await h.click('[data-fp-open-card="9"]');
-    await h.click('.fp-style-picker input[value="mint"]');
-    assert.equal(h.require('.fp-card-preview svg').dataset.cardPalette, 'mint');
-    assert.equal(h.require('.fp-card-mini svg').dataset.cardPalette, 'mint');
-    failure = true;
-    await h.click('.fp-style-picker input[value="sky"]');
-    assert.equal(h.require('.fp-card-preview svg').dataset.cardPalette, 'mint');
-    assert.equal(h.require('.fp-style-picker input[value="mint"]').checked, true);
-    await h.click('[data-fp-tab="timeline"]');
-    await h.click('[data-fp-tab="studio"]');
-    await h.click('[data-fp-open-card="9"]');
-    assert.equal(h.require('.fp-style-picker input[value="mint"]').checked, true);
-  });
-});
-
-it('换色请求迟到时更新原卡列表，不覆盖用户新打开的卡片', async () => {
-  let finish;
-  const second = { ...card, id: 10, data: { ...card.data, style: 'sky' } };
-  await withReactHarness(async (h) => {
-    const { default: FootprintPage } =
-      await import('../frontend/src/features/footprint/FootprintPage.tsx');
-    const api = client({
-      cards: async () => ({ total: 2, cards: [card, second] }),
-      updateCardStyle: () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    });
-    await h.render(h.React.createElement(FootprintPage, { active: true, client: api }));
-    await h.click('[data-fp-tab="studio"]');
-    await h.click('[data-fp-open-card="9"]');
-    await h.click('.fp-style-picker input[value="mint"]');
-    await h.click('[data-fp-open-card="10"]');
-    finish({ ...card, data: { ...card.data, style: 'mint' } });
-    await h.flush();
-    assert.equal(h.require('.fp-card-preview svg').dataset.cardPalette, 'sky');
-    assert.equal(h.require('[data-fp-open-card="9"] svg').dataset.cardPalette, 'mint');
+    assert.equal(h.require('.fp-saved-card-art svg').dataset.cardPalette, 'rose');
+    assert.equal(h.query('[data-fp-card-dialog] :is(input, button, fieldset)'), null);
+    for (const action of ['download', 'share', 'delete-card']) {
+      assert.ok(h.query(`.fp-card-chip [data-fp-${action}]`));
+    }
   });
 });
 

@@ -280,15 +280,6 @@ export function createFootprintClient(fetcher: Fetcher = globalThis.fetch.bind(g
           signal,
         )
       ).card,
-    updateCardStyle: async (id: number, style: CardStyle, signal?: AbortSignal) =>
-      (
-        await request<{ card: MemoryCard }>(
-          `/api/footprint/cards/${id}/style`,
-          'PATCH',
-          { style },
-          signal,
-        )
-      ).card,
     deleteCard: (id: number, signal?: AbortSignal) =>
       request(`/api/footprint/cards/${id}`, 'DELETE', undefined, signal),
     overview: async (signal?: AbortSignal) =>

@@ -309,18 +309,6 @@ function createFootprintService({
         const id = repository.createCard(userId, title, eventIds, data);
         return toCard(repository.findCard(userId, id));
       }),
-    updateCardStyle: (userId, id, style) =>
-      repository.transaction(() => {
-        if (!isCardStyle(style)) throw new FootprintError(400, '卡片风格无效');
-        const card = toCard(repository.findCard(userId, id));
-        if (!card) throw new FootprintError(404, '卡片不存在');
-        repository.updateCardStyle(
-          userId,
-          id,
-          resolveCardStyle(style, card.data, timezoneOffsetMinutes),
-        );
-        return toCard(repository.findCard(userId, id));
-      }),
     deleteCard: repository.deleteCard,
     overview: repository.overview,
     ownPostCount: repository.countOwnPosts,

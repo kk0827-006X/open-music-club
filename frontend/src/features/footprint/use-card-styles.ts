@@ -8,7 +8,6 @@ import type {
 type Setter<T> = Dispatch<SetStateAction<T>>;
 type Options = {
   api: ReturnType<typeof createFootprintClient>;
-  preview: MemoryCard | null;
   setPreview: Setter<MemoryCard | null>;
   setCards: Setter<MemoryCard[]>;
   setCardTotal: Setter<number>;
@@ -25,11 +24,10 @@ type Options = {
   ) => Promise<void>;
 };
 
-// 写请求复用页面代数和取消机制；收到服务器确认后才更新卡面，失败保留原颜色。
+// 只有草稿能修改配色；保存成功后展示服务器返回的快照。
 export function useCardStyles(options: Options) {
   const {
     api,
-    preview,
     setPreview,
     setCards,
     setCardTotal,
@@ -42,24 +40,6 @@ export function useCardStyles(options: Options) {
   } = options;
   const [draft, setDraft] = useState<MemoryCard | null>(null);
   const [style, setStyle] = useState<CardStyle>('auto');
-  const value = preview ? (preview.data.style ?? 'auto') : style;
-  const change = (style: CardStyle) => {
-    if (!preview) {
-      setStyle(style);
-      return;
-    }
-    void mutate(
-      async (signal) => {
-        const card = await api.updateCardStyle(preview.id, style, signal);
-        if (signal.aborted) return;
-        setPreview((previous) => (previous?.id === card.id ? card : previous));
-        setCards((previous) => previous.map((item) => (item.id === card.id ? card : item)));
-      },
-      '卡片风格已保存',
-      undefined,
-      false,
-    );
-  };
   const generate = () =>
     mutate(
       async (signal) => {
@@ -95,8 +75,8 @@ export function useCardStyles(options: Options) {
       false,
     );
   return {
-    value,
-    change,
+    value: style,
+    change: setStyle,
     generate,
     save,
     discard: () => setDraft(null),

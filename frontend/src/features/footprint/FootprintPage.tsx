@@ -4,6 +4,7 @@ import { TimelineView } from './TimelineView.tsx';
 import { SquareView } from './SquareView.tsx';
 import { MilestoneView } from './MilestoneView.tsx';
 import { CardEditor } from './CardEditor.tsx';
+import { CardShelfItem } from './CardShelfItem.tsx';
 import { useCardStyles } from './use-card-styles.ts';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { IconButton, Modal, ModalAction } from '../../shared/react/ui.tsx';
@@ -23,7 +24,6 @@ import {
   type FootprintOverview,
   type MemoryCard,
 } from '../../services/music/footprint.ts';
-import { CardArtwork, downloadCardArtwork } from './CardArtwork.tsx';
 import { formatClock, formatDate, siteOffset, toFootprintSong } from './format.ts';
 type Tab = 'timeline' | 'milestone' | 'studio' | 'square';
 type Dialog = { kind: 'share'; card: MemoryCard } | { kind: 'card' | 'post'; id: number } | null;
@@ -85,7 +85,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
     const [commentsComplete, setCommentsComplete] = useState(false);
     const [caption, setCaption] = useState('');
     const [dialog, setDialog] = useState<Dialog>(null);
-    const svgRef = useRef<SVGSVGElement>(null);
     const requestRef = useRef<AbortController | null>(null);
     const actionRef = useRef<AbortController | null>(null);
     const serial = useRef(0);
@@ -286,7 +285,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
     };
     const cardStyles = useCardStyles({
       api,
-      preview,
       setPreview,
       setCards,
       setCardTotal,
@@ -351,13 +349,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
         .catch(() => {
           if (latest.current.active && serial.current === generation) say('歌曲暂时无法播放', true);
         });
-    };
-    const download = (card: Pick<MemoryCard, 'title'>) => {
-      try {
-        if (svgRef.current) downloadCardArtwork(svgRef.current, card.title);
-      } catch {
-        say('卡片下载失败，请重试', true);
-      }
     };
     const loadMoreComments = () => {
       if (!detail || commentsComplete || detail.comments.length >= 500) return;
@@ -570,7 +561,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                   play={play ? playTrack : undefined}
                 />
               )}
-
               {postId === null && tab === 'studio' && (
                 <section className="fp-view fp-studio">
                   <div className="fp-picker">
@@ -579,6 +569,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                       <span>{today ? selected.length : `${selected.length}/12`} 已选</span>
                       <button
                         type="button"
+                        className="fp-ghost"
                         data-fp-pick-today
                         disabled={disabled}
                         onClick={pickToday}
@@ -643,27 +634,23 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                     <h4>我做过的卡片（{cardTotal}）</h4>
                     <div className="fp-card-shelf">
                       {cards.map((card) => (
-                        <article className="fp-card-chip" key={card.id}>
-                          <button
-                            type="button"
-                            data-fp-open-card={card.id}
-                            aria-pressed={preview?.id === card.id}
-                            onClick={(event) => {
-                              opener.current = event.currentTarget;
-                              setTitle(card.title);
-                              setPreview(card);
-                            }}
-                          >
-                            <span className="fp-card-mini">
-                              <CardArtwork card={card} offset={offset} />
-                            </span>
-                            <strong>{card.title}</strong>
-                            <small>
-                              {formatDate(card.createdAt, offset)} · {card.data.trackCount} 段
-                              {published.includes(card.id) ? ' · 已分享' : ''}
-                            </small>
-                          </button>
-                        </article>
+                        <CardShelfItem
+                          key={card.id}
+                          card={card}
+                          offset={offset}
+                          published={published.includes(card.id)}
+                          disabled={disabled}
+                          onOpen={(trigger) => {
+                            opener.current = trigger;
+                            setPreview(card);
+                          }}
+                          onShare={() => {
+                            setCaption('');
+                            setDialog({ kind: 'share', card });
+                          }}
+                          onDelete={() => setDialog({ kind: 'card', id: card.id })}
+                          onDownloadError={() => say('卡片下载失败，请重试', true)}
+                        />
                       ))}
                     </div>
                     {!cards.length && !loading && <p className="fp-empty">还没有生成过卡片</p>}
@@ -761,12 +748,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
           style={cardStyles.value}
           onStyle={cardStyles.change}
           onSave={() => void cardStyles.save()}
-          onDownload={download}
-          onShare={(card) => {
-            setCaption('');
-            setDialog({ kind: 'share', card });
-          }}
-          onDelete={(id) => setDialog({ kind: 'card', id })}
           onClose={() => {
             cardStyles.discard();
             setPreview(null);
@@ -782,10 +763,8 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
             target?.focus();
           }}
           offset={offset}
-          published={published}
           busy={busy}
           disabled={disabled}
-          svgRef={svgRef}
           notice={notice}
         />
         <Modal
