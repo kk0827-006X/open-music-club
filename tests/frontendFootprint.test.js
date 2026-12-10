@@ -392,6 +392,7 @@ it('卡片下载只序列化 React SVG，转义标题并及时撤销临时地址
         }),
       );
       await h.click('[data-fp-tab="studio"]');
+      await h.click('[data-fp-open-card="9"]');
       await h.click('[data-fp-download]');
       assert.equal(created.length, 1);
       assert.deepEqual(revoked, ['blob:isolated-card']);
@@ -679,7 +680,7 @@ it('足迹侧栏各子页不再重复展示介绍标题，保留计数、内容�
   });
 });
 
-it('已保存卡片只展示快照，列表操作独立于纯卡面弹窗', async () => {
+it('已保存卡片不可编辑，操作图标只在展开卡片的弹窗中', async () => {
   const saved = { ...card, data: { ...card.data, style: 'rose' } };
   await withReactHarness(async (h) => {
     const { default: FootprintPage } =
@@ -689,9 +690,14 @@ it('已保存卡片只展示快照，列表操作独立于纯卡面弹窗', asyn
     await h.click('[data-fp-tab="studio"]');
     await h.click('[data-fp-open-card="9"]');
     assert.equal(h.require('.fp-saved-card-art svg').dataset.cardPalette, 'rose');
-    assert.equal(h.query('[data-fp-card-dialog] :is(input, button, fieldset)'), null);
-    for (const action of ['download', 'share', 'delete-card']) {
-      assert.ok(h.query(`.fp-card-chip [data-fp-${action}]`));
+    assert.equal(h.query('[data-fp-card-dialog] :is(input, fieldset)'), null);
+    for (const [action, icon] of [
+      ['download', 'download'],
+      ['share', 'share'],
+      ['delete-card', 'trash'],
+    ]) {
+      assert.equal(h.query(`.fp-card-chip [data-fp-${action}]`), null);
+      assert.ok(h.query(`.fp-saved-card-actions [data-fp-${action}] svg[data-ui-icon="${icon}"]`));
     }
   });
 });

@@ -101,7 +101,15 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await page.locator('[data-fp-save-card]').click();
   const savedArtwork = editor.locator('.fp-saved-card-art svg');
   await expect(savedArtwork).toHaveAttribute('data-card-palette', 'sky');
-  await expect(editor.locator('input, button, fieldset')).toHaveCount(0);
+  await expect(editor.locator('input, fieldset')).toHaveCount(0);
+  const actions = editor.getByRole('group', { name: '卡片操作' });
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  await expect(actions.locator('button > svg')).toHaveCount(3);
+  await expect(actions).toHaveText('');
+  const imageBox = await savedArtwork.boundingBox();
+  const deleteBox = await actions.getByRole('button', { name: '删除卡片' }).boundingBox();
+  expect(deleteBox.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
+  expect(deleteBox.x + deleteBox.width).toBeCloseTo(imageBox.x + imageBox.width, 0);
   await expect(editor).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(editor).toHaveCSS('padding-top', '0px');
   await expect(editor).toHaveCSS('border-top-width', '0px');
@@ -115,15 +123,22 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   const shelfCard = page.locator(`[data-fp-open-card="${id}"]`);
   await expect(shelfCard).toBeFocused();
   const shelf = page.locator('.fp-card-chip').filter({ has: shelfCard });
+  await expect(shelf.getByRole('button')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(savedArtwork).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(actions.getByRole('button', { name: '下载卡片' })).toBeFocused();
   const download = page.waitForEvent('download');
-  await shelf.getByRole('button', { name: '下载卡片' }).click();
+  await actions.getByRole('button', { name: '下载卡片' }).click();
   expect((await download).suggestedFilename()).toBe('反光回忆卡片.svg');
 
-  await shelf.getByRole('button', { name: '分享到广场' }).click();
+  await actions.getByRole('button', { name: '分享到广场' }).click();
   const confirmation = page.locator('[data-fp-dialog]');
   await confirmation.getByRole('textbox').fill('风格持久化验收');
   await confirmation.getByRole('button', { name: '确认分享' }).click();
   await expect(confirmation).toBeHidden();
+  await expect(actions.getByRole('button', { name: '分享到广场' })).toHaveCount(0);
+  await expect(savedArtwork).toBeVisible();
   const posts = await (await client.get('/api/footprint/posts/mine')).json();
   const postId = posts.posts[0].id;
   await page.reload();
@@ -147,7 +162,12 @@ test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   await expectTracksAboveTitle(page.locator('.fp-detail-card svg'));
 
   await page.locator('[data-fp-tab="studio"]').click();
-  await shelf.getByRole('button', { name: '删除卡片' }).click();
+  await shelfCard.click();
+  await actions.getByRole('button', { name: '删除卡片' }).click();
+  await confirmation.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(savedArtwork).toBeVisible();
+  await actions.getByRole('button', { name: '删除卡片' }).click();
   await confirmation.getByRole('button', { name: '确认删除' }).click();
   await expect(shelfCard).toHaveCount(0);
   expect(errors).toEqual([]);

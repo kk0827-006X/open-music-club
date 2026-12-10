@@ -79,6 +79,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
     const [selected, setSelected] = useState<number[]>([]);
     const [today, setToday] = useState<{ day: string; events: FootprintEvent[] }>();
     const opener = useRef<HTMLButtonElement | null>(null);
+    const previewDownload = useRef<HTMLButtonElement>(null);
     const [title, setTitle] = useState('我的听歌回忆');
     const [preview, setPreview] = useState<MemoryCard | null>(null);
     const [comment, setComment] = useState('');
@@ -639,17 +640,10 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                           card={card}
                           offset={offset}
                           published={published.includes(card.id)}
-                          disabled={disabled}
                           onOpen={(trigger) => {
                             opener.current = trigger;
                             setPreview(card);
                           }}
-                          onShare={() => {
-                            setCaption('');
-                            setDialog({ kind: 'share', card });
-                          }}
-                          onDelete={() => setDialog({ kind: 'card', id: card.id })}
-                          onDownloadError={() => say('卡片下载失败，请重试', true)}
                         />
                       ))}
                     </div>
@@ -741,6 +735,8 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
         </CollapsibleSidebarLayout>
         <CardEditor
           open={active && tab === 'studio' && (cardStyles.draft !== null || preview !== null)}
+          active={active}
+          opener={opener}
           draft={cardStyles.draft}
           preview={preview}
           title={title}
@@ -748,19 +744,17 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
           style={cardStyles.value}
           onStyle={cardStyles.change}
           onSave={() => void cardStyles.save()}
+          published={preview !== null && published.includes(preview.id)}
+          downloadButton={previewDownload}
+          onDownloadError={() => say('卡片下载失败，请重试', true)}
+          onShare={(card) => {
+            setCaption('');
+            setDialog({ kind: 'share', card });
+          }}
+          onDelete={(id) => setDialog({ kind: 'card', id })}
           onClose={() => {
             cardStyles.discard();
             setPreview(null);
-          }}
-          onAfterClose={() => {
-            const trigger = opener.current;
-            if (!latest.current.active || !trigger?.isConnected) return;
-            const target = trigger.disabled
-              ? trigger
-                  .closest('[data-fp-content]')
-                  ?.querySelector<HTMLButtonElement>('[data-fp-open-card]')
-              : trigger;
-            target?.focus();
           }}
           offset={offset}
           busy={busy}
@@ -771,6 +765,10 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
           open={dialog !== null && active}
           busy={busy}
           onClose={() => setDialog(null)}
+          onAfterClose={() => {
+            if (preview && !document.activeElement?.closest('[data-fp-card-dialog]'))
+              previewDownload.current?.focus();
+          }}
           className="fp-dialog"
           data-fp-dialog
           aria-labelledby="fp-dialog-title"

@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react';
-import { Modal } from '../../shared/react/ui.tsx';
+import { useEffect, useRef, type Ref, type RefObject } from 'react';
+import { IconButton, Modal } from '../../shared/react/ui.tsx';
 import type { CardStyle, MemoryCard } from '../../services/music/footprint.ts';
-import { CardArtwork } from './CardArtwork.tsx';
+import { CardArtwork, downloadCardArtwork } from './CardArtwork.tsx';
 import { CardStylePicker } from './CardStylePicker.tsx';
 import { formatDate, formatDuration } from './format.ts';
 
 type Props = {
   open: boolean;
+  active: boolean;
+  opener: RefObject<HTMLButtonElement | null>;
   draft: MemoryCard | null;
   preview: MemoryCard | null;
   title: string;
@@ -14,8 +16,12 @@ type Props = {
   style: CardStyle;
   onStyle(style: CardStyle): void;
   onSave(): void;
+  published: boolean;
+  downloadButton: Ref<HTMLButtonElement>;
+  onDownloadError(): void;
+  onShare(card: MemoryCard): void;
+  onDelete(id: number): void;
   onClose(): void;
-  onAfterClose(): void;
   offset: number;
   busy: boolean;
   disabled: boolean;
@@ -24,6 +30,8 @@ type Props = {
 
 export function CardEditor({
   open,
+  active,
+  opener,
   draft,
   preview,
   title,
@@ -31,14 +39,19 @@ export function CardEditor({
   style,
   onStyle,
   onSave,
+  published,
+  downloadButton,
+  onDownloadError,
+  onShare,
+  onDelete,
   onClose,
-  onAfterClose,
   offset,
   busy,
   disabled,
   notice,
 }: Props) {
   const savedArtwork = useRef<HTMLDivElement>(null);
+  const artwork = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (open && preview) savedArtwork.current?.focus({ preventScroll: true });
   }, [open, preview]);
@@ -52,12 +65,61 @@ export function CardEditor({
       closeButton={preview ? false : { label: '关闭回忆卡片' }}
       busy={busy}
       onClose={onClose}
-      onAfterClose={onAfterClose}
+      onAfterClose={() => {
+        const trigger = opener.current;
+        if (!active || !trigger?.isConnected) return;
+        const target = trigger.disabled
+          ? trigger
+              .closest('[data-fp-content]')
+              ?.querySelector<HTMLButtonElement>('[data-fp-open-card]')
+          : trigger;
+        target?.focus();
+      }}
     >
       {preview ? (
-        <div className="fp-saved-card-art" ref={savedArtwork} tabIndex={-1}>
-          <CardArtwork card={preview} offset={offset} />
-        </div>
+        <>
+          <div className="fp-saved-card-art" ref={savedArtwork} tabIndex={-1}>
+            <CardArtwork ref={artwork} card={preview} offset={offset} />
+          </div>
+          <div className="fp-saved-card-actions" role="group" aria-label="卡片操作">
+            <IconButton
+              ref={downloadButton}
+              icon="download"
+              className="fp-icon"
+              data-fp-download
+              aria-label="下载卡片"
+              title="下载卡片"
+              disabled={busy}
+              onClick={() => {
+                try {
+                  if (artwork.current) downloadCardArtwork(artwork.current, preview.title);
+                } catch {
+                  onDownloadError();
+                }
+              }}
+            />
+            {!published && (
+              <IconButton
+                icon="share"
+                className="fp-icon"
+                data-fp-share
+                aria-label="分享到广场"
+                title="分享到广场"
+                disabled={disabled}
+                onClick={() => onShare(preview)}
+              />
+            )}
+            <IconButton
+              icon="trash"
+              className="fp-icon"
+              data-fp-delete-card
+              aria-label="删除卡片"
+              title="删除卡片"
+              disabled={disabled}
+              onClick={() => onDelete(preview.id)}
+            />
+          </div>
+        </>
       ) : (
         draft && (
           <>

@@ -360,8 +360,6 @@
   align-items: start;
 }
 .footprint-page .fp-card-chip {
-  display: grid;
-  gap: 8px;
   min-width: 0;
 }
 .footprint-page .fp-card-chip > [data-fp-open-card] {
@@ -443,7 +441,12 @@
   overflow: auto;
 }
 .footprint-page .fp-card-dialog:has(> .fp-saved-card-art) {
-  width: min(420px, calc(100vw - 32px), calc((100dvh - 40px) * 0.6575));
+  --fp-saved-actions-height: 52px;
+  width: min(
+    420px,
+    calc(100vw - 32px),
+    calc((100dvh - 40px - var(--fp-saved-actions-height)) * 0.6575)
+  );
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -453,6 +456,17 @@
 }
 .footprint-page .fp-card-dialog:has(> .fp-saved-card-art) > [data-modal-close] {
   display: none;
+}
+.footprint-page .fp-saved-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+.footprint-page .fp-saved-card-actions .fp-icon {
+  width: 44px;
+  height: 44px;
+  background: var(--paper);
 }
 .footprint-page .fp-card-dialog h3 {
   padding-inline-end: 32px;
