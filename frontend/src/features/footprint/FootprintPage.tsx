@@ -3,7 +3,7 @@ import { FootprintComments } from './FootprintComments.tsx';
 import { TimelineView } from './TimelineView.tsx';
 import { SquareView } from './SquareView.tsx';
 import { MilestoneView } from './MilestoneView.tsx';
-import { CardStylePicker } from './CardStylePicker.tsx';
+import { CardEditor } from './CardEditor.tsx';
 import { useCardStyles } from './use-card-styles.ts';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { IconButton, Modal, ModalAction } from '../../shared/react/ui.tsx';
@@ -24,7 +24,7 @@ import {
   type MemoryCard,
 } from '../../services/music/footprint.ts';
 import { CardArtwork, downloadCardArtwork } from './CardArtwork.tsx';
-import { formatClock, formatDate, formatDuration, siteOffset, toFootprintSong } from './format.ts';
+import { formatClock, formatDate, siteOffset, toFootprintSong } from './format.ts';
 type Tab = 'timeline' | 'milestone' | 'studio' | 'square';
 type Dialog = { kind: 'share'; card: MemoryCard } | { kind: 'card' | 'post'; id: number } | null;
 export interface FootprintPageHandle {
@@ -77,6 +77,8 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
     const [editingId, setEditingId] = useState<number | null>(null);
     const [noteDraft, setNoteDraft] = useState('');
     const [selected, setSelected] = useState<number[]>([]);
+    const [today, setToday] = useState<{ day: string; events: FootprintEvent[] }>();
+    const opener = useRef<HTMLButtonElement | null>(null);
     const [title, setTitle] = useState('我的听歌回忆');
     const [preview, setPreview] = useState<MemoryCard | null>(null);
     const [comment, setComment] = useState('');
@@ -88,17 +90,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
     const actionRef = useRef<AbortController | null>(null);
     const serial = useRef(0);
     const busyRef = useRef(false);
-    const dialogRef = useLatest(dialog);
-    useImperativeHandle(
-      ref,
-      () => ({
-        get hasOpenDialog() {
-          return dialogRef.current !== null;
-        },
-      }),
-      [dialogRef],
-    );
-
     const say = (text: string, error = false) => setNotice({ text, error });
     const invalidate = () => {
       serial.current++;
@@ -124,6 +115,8 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
         setTotal(0);
         setMilestone(null);
         setDetail(null);
+        setSelected([]);
+        setToday(undefined);
         setEditingId(null);
         setNoteDraft('');
         setComment('');
@@ -193,9 +186,6 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
           if (!current()) return;
           setEvents(timeline.events);
           setOffset(siteOffset(timeline.timezoneOffsetMinutes));
-          setSelected((previous) =>
-            previous.filter((id) => timeline.events.some((event) => event.id === id)),
-          );
           setCards((previous) =>
             pageOffset
               ? [
@@ -282,7 +272,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
         await action(controller.signal);
         if (!current()) return;
         after?.();
-        say(message);
+        if (message) say(message);
         if (shouldRefresh) refresh();
       } catch (error) {
         if (current() && !isFootprintAbort(error))
@@ -303,8 +293,57 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
       setSelected,
       title,
       selected,
+      day: today?.day,
+      onSaved: () => setToday(undefined),
       mutate,
     });
+    const dialogRef = useLatest(dialog || cardStyles.draft || preview);
+    useImperativeHandle(
+      ref,
+      () => ({
+        get hasOpenDialog() {
+          return dialogRef.current !== null;
+        },
+      }),
+      [dialogRef],
+    );
+
+    const dailyIds = useMemo(() => new Set(today?.events.map((event) => event.id)), [today]);
+    const studioEvents = today
+      ? [...today.events, ...events.filter((event) => !dailyIds.has(event.id))]
+      : events;
+    const selectedIds = new Set(selected);
+    useEffect(() => {
+      if (!active || tab !== 'studio') {
+        if (cardStyles.draft) cardStyles.discard();
+        if (preview) setPreview(null);
+      }
+    }, [active, tab, cardStyles.draft, cardStyles.discard, preview]);
+    const pickToday = () => {
+      if (today) {
+        setToday(undefined);
+        setSelected([]);
+        return;
+      }
+      void mutate(
+        async (signal) => {
+          const result = await api.today(signal);
+          if (signal.aborted) return;
+          if (result.events.length) {
+            setToday(result);
+            setSelected(result.events.map((event) => event.id));
+          }
+          say(
+            result.events.length
+              ? `已选中今日 ${result.events.length} 条记录`
+              : '今日还没有听歌记录',
+          );
+        },
+        '',
+        undefined,
+        false,
+      );
+    };
     const playTrack = (track: Parameters<typeof toFootprintSong>[0]) => {
       const generation = serial.current;
       void Promise.resolve()
@@ -534,150 +573,71 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
 
               {postId === null && tab === 'studio' && (
                 <section className="fp-view fp-studio">
-                  <div className="fp-studio-body">
-                    <div className="fp-picker">
-                      <div className="fp-picker-head">
-                        <h4>选择听歌记录</h4>
-                        <span>{selected.length}/12 已选</span>
-                      </div>
-                      <ul className="fp-picker-list">
-                        {events.map((event) => (
-                          <li key={event.id}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                data-fp-pick={event.id}
-                                checked={selected.includes(event.id)}
-                                disabled={
-                                  disabled ||
-                                  (!selected.includes(event.id) && selected.length >= 12)
-                                }
-                                onChange={(e) => {
-                                  const checked = e.target.checked;
-                                  setSelected((previous) =>
-                                    checked
-                                      ? previous.length < 12
-                                        ? [...previous, event.id]
-                                        : previous
-                                      : previous.filter((id) => id !== event.id),
-                                  );
-                                }}
-                              />
-                              <img src={safeCoverUrl(event.coverUrl)} alt="" loading="lazy" />
-                              <span>
-                                <strong>{event.title}</strong>
-                                <small>
-                                  {event.artist} · {formatDate(event.playedAt, offset)}{' '}
-                                  {formatClock(event.playedAt, offset)}
-                                </small>
-                              </span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                      {!events.length && !loading && <p className="fp-empty">还没有可选择的足迹</p>}
-                    </div>
-                    <div className="fp-studio-side">
-                      <label className="fp-field">
-                        <span>卡片标题</span>
-                        <input
-                          maxLength={60}
-                          data-fp-title
-                          value={title}
-                          onChange={(e) => setTitle(e.target.value)}
-                          disabled={busy}
-                        />
-                      </label>
-                      <CardStylePicker
-                        value={cardStyles.value}
+                  <div className="fp-picker">
+                    <div className="fp-picker-head">
+                      <h4>选择听歌记录</h4>
+                      <span>{today ? selected.length : `${selected.length}/12`} 已选</span>
+                      <button
+                        type="button"
+                        data-fp-pick-today
                         disabled={disabled}
-                        onChange={cardStyles.change}
-                      />
-                      <div className="fp-studio-actions">
-                        <button
-                          type="button"
-                          data-fp-generate
-                          disabled={disabled || !selected.length}
-                          onClick={() => void cardStyles.generate()}
-                        >
-                          生成回忆卡片
-                        </button>
-                        {preview && (
-                          <>
-                            <button
-                              type="button"
-                              className="fp-ghost"
-                              data-fp-download
-                              onClick={() => download(preview)}
-                            >
-                              下载卡片
-                            </button>
-                            {!published.includes(preview.id) && (
-                              <button
-                                type="button"
-                                className="fp-ghost"
-                                data-fp-share
-                                disabled={disabled}
-                                onClick={() => {
-                                  setCaption('');
-                                  setDialog({ kind: 'share', card: preview });
-                                }}
-                              >
-                                分享到广场
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="fp-danger"
-                              data-fp-delete-card
-                              disabled={disabled}
-                              onClick={() => setDialog({ kind: 'card', id: preview.id })}
-                            >
-                              删除卡片
-                            </button>
-                          </>
-                        )}
-                      </div>
-                      {preview ? (
-                        <>
-                          <div className="fp-card-preview">
-                            <CardArtwork ref={svgRef} card={preview} offset={offset} />
-                          </div>
-                          <dl className="fp-card-meta">
-                            <div>
-                              <dt>覆盖时段</dt>
-                              <dd>
-                                {formatDate(preview.data.period.from, offset)} —{' '}
-                                {formatDate(preview.data.period.to, offset)}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>记录数</dt>
-                              <dd>
-                                {preview.data.trackCount} 段 ·{' '}
-                                {formatDuration(preview.data.totalDurationMs)}
-                              </dd>
-                            </div>
-                            {preview.data.highlight && (
-                              <div>
-                                <dt>听得最多</dt>
-                                <dd>
-                                  {preview.data.highlight.title} × {preview.data.highlight.plays}
-                                </dd>
-                              </div>
-                            )}
-                            {published.includes(preview.id) && (
-                              <div>
-                                <dt>状态</dt>
-                                <dd>已分享到广场</dd>
-                              </div>
-                            )}
-                          </dl>
-                        </>
-                      ) : (
-                        <p className="fp-empty">勾选左侧记录后生成卡片，这里会出现预览。</p>
-                      )}
+                        onClick={pickToday}
+                      >
+                        {today ? '取消今日全选' : '全选今日已听'}
+                      </button>
                     </div>
+                    <ul className="fp-picker-list">
+                      {studioEvents.map((event) => (
+                        <li key={event.id}>
+                          <label>
+                            <input
+                              type="checkbox"
+                              data-fp-pick={event.id}
+                              checked={selectedIds.has(event.id)}
+                              disabled={
+                                disabled ||
+                                (today
+                                  ? !dailyIds.has(event.id)
+                                  : !selectedIds.has(event.id) && selected.length >= 12)
+                              }
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setSelected((previous) =>
+                                  checked
+                                    ? today || previous.length < 12
+                                      ? [...previous, event.id]
+                                      : previous
+                                    : previous.filter((id) => id !== event.id),
+                                );
+                              }}
+                            />
+                            <img src={safeCoverUrl(event.coverUrl)} alt="" loading="lazy" />
+                            <span>
+                              <strong>{event.title}</strong>
+                              <small>
+                                {event.artist} · {formatDate(event.playedAt, offset)}{' '}
+                                {formatClock(event.playedAt, offset)}
+                              </small>
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    {!events.length && !loading && <p className="fp-empty">还没有可选择的足迹</p>}
+                  </div>
+                  <div className="fp-studio-actions">
+                    <button
+                      type="button"
+                      data-fp-generate
+                      disabled={disabled || !selected.length}
+                      onClick={(event) => {
+                        opener.current = event.currentTarget;
+                        setTitle('我的听歌回忆');
+                        void cardStyles.generate();
+                      }}
+                    >
+                      生成回忆卡片
+                    </button>
                   </div>
                   <section className="fp-panel">
                     <h4>我做过的卡片（{cardTotal}）</h4>
@@ -688,7 +648,11 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                             type="button"
                             data-fp-open-card={card.id}
                             aria-pressed={preview?.id === card.id}
-                            onClick={() => setPreview(card)}
+                            onClick={(event) => {
+                              opener.current = event.currentTarget;
+                              setTitle(card.title);
+                              setPreview(card);
+                            }}
                           >
                             <span className="fp-card-mini">
                               <CardArtwork card={card} offset={offset} />
@@ -788,6 +752,42 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
             </p>
           </div>
         </CollapsibleSidebarLayout>
+        <CardEditor
+          open={active && tab === 'studio' && (cardStyles.draft !== null || preview !== null)}
+          draft={cardStyles.draft}
+          preview={preview}
+          title={title}
+          setTitle={setTitle}
+          style={cardStyles.value}
+          onStyle={cardStyles.change}
+          onSave={() => void cardStyles.save()}
+          onDownload={download}
+          onShare={(card) => {
+            setCaption('');
+            setDialog({ kind: 'share', card });
+          }}
+          onDelete={(id) => setDialog({ kind: 'card', id })}
+          onClose={() => {
+            cardStyles.discard();
+            setPreview(null);
+          }}
+          onAfterClose={() => {
+            const trigger = opener.current;
+            if (!latest.current.active || !trigger?.isConnected) return;
+            const target = trigger.disabled
+              ? trigger
+                  .closest('[data-fp-content]')
+                  ?.querySelector<HTMLButtonElement>('[data-fp-open-card]')
+              : trigger;
+            target?.focus();
+          }}
+          offset={offset}
+          published={published}
+          busy={busy}
+          disabled={disabled}
+          svgRef={svgRef}
+          notice={notice}
+        />
         <Modal
           open={dialog !== null && active}
           busy={busy}

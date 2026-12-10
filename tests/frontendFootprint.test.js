@@ -240,6 +240,7 @@ it('React 卡片工坊最多选择十二条、生成预览，分享使用共享 
       created.push([title, ids]);
       return card;
     },
+    previewCard: async () => ({ ...card, id: 0 }),
     publish: async (id, caption) => {
       published.push([id, caption]);
       return 4;
@@ -253,6 +254,8 @@ it('React 卡片工坊最多选择十二条、生成预览，分享使用共享 
     for (let id = 1; id <= 12; id++) await h.click(`[data-fp-pick="${id}"]`);
     assert.equal(h.require('[data-fp-pick="13"]').disabled, true);
     await h.click('[data-fp-generate]');
+    assert.deepEqual(created, []);
+    await h.click('[data-fp-save-card]');
     assert.equal(created[0][1].length, 12);
     assert.ok(h.query('.fp-card-preview svg'));
     await h.click('[data-fp-share]');

@@ -87,6 +87,7 @@ function createFootprintRouter({ database, timezoneOffsetMinutes } = {}) {
     if (!page) return invalid(res, '分页参数无效');
     return res.json({ success: true, ...service.timeline(req.user.id, page.limit, page.offset) });
   });
+  router.get('/timeline/today', (req, res) => res.json(service.today(req.user.id)));
   router.put('/events/:id/note', (req, res) => {
     const id = idOf(req),
       content = readText(req.body?.content, 1000);
@@ -108,20 +109,31 @@ function createFootprintRouter({ database, timezoneOffsetMinutes } = {}) {
     if (!page) return invalid(res, '分页参数无效');
     return res.json({ success: true, ...service.cards(req.user.id, page.limit, page.offset) });
   });
-  router.post('/cards', (req, res) => {
+  const createCard = (preview) => (req, res) => {
     const style = req.body?.style === undefined ? 'auto' : req.body.style;
     if (!isCardStyle(style)) return invalid(res, '卡片风格无效');
     const title = readText(req.body?.title, 60),
       ids = req.body?.eventIds;
-    if (title === null || !Array.isArray(ids) || !ids.length || ids.length > CARD_EVENT_LIMIT)
+    const day = req.body?.day ?? null;
+    if (day !== null && (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)))
+      return invalid(res, '所选日期无效');
+    if (
+      title === null ||
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > (day ? EVENT_LIMIT : CARD_EVENT_LIMIT)
+    )
       return invalid(res, '卡片标题或所选记录无效');
     const eventIds = ids.map(parseId);
     if (eventIds.some((id) => id === null) || new Set(eventIds).size !== eventIds.length)
       return invalid(res, '所选记录无效');
-    return res
-      .status(201)
-      .json({ success: true, card: service.createCard(req.user.id, title, eventIds, style) });
-  });
+    const card = preview
+      ? service.previewCard(req.user.id, title, eventIds, day)
+      : service.createCard(req.user.id, title, eventIds, style, day);
+    return res.status(preview ? 200 : 201).json({ success: true, card });
+  };
+  router.post('/cards/preview', createCard(true));
+  router.post('/cards', createCard(false));
   router.patch('/cards/:id/style', (req, res) => {
     const id = idOf(req);
     if (!id || !isCardStyle(req.body?.style)) return invalid(res, '卡片风格无效');

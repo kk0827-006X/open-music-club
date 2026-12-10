@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { ReflectiveCard } from '../../shared/react/react-bits/ReflectiveCard.tsx';
 import type { FootprintPostCard } from '../../services/music/footprint.ts';
 import { CardBackdrop } from './CardBackdrop.tsx';
 import { formatDate, formatDuration } from './format.ts';
@@ -9,7 +10,7 @@ const clip = (text: string, limit: number) =>
 // 分享摘要专用缩略图，复用卡片背景，不携带或请求私人随笔。
 export function PostCardArtwork({ card, offset }: { card: FootprintPostCard; offset: number }) {
   const uid = `post-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  return (
+  const artwork = (
     <svg
       className="fp-card-art fp-post-art"
       data-card-palette={card.style}
@@ -106,4 +107,5 @@ export function PostCardArtwork({ card, offset }: { card: FootprintPostCard; off
       </text>
     </svg>
   );
+  return <ReflectiveCard>{artwork}</ReflectiveCard>;
 }

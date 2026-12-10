@@ -20,3 +20,5 @@
 
 
 `WakeSlider.tsx` 与 `../../../styles/wake-slider.css` 基于官方 <https://reactbits.dev/r/WakeSlider-TS-CSS.json>（2026-10-30），使用同目录许可证。保留竖条、速度驱动尾波和弹簧平滑；复用已有 Motion，适配主题变量、中文音量标签、0% 全暗、主指针限制、隐藏视图禁用/释放捕获、卸载帧清理和实时减少动态效果。仅用于展开播放器音量，受控 0～100 映射回原 0～1 音量接口；迷你播放器仍使用原 Radix VolumeSlider。无新增依赖。
+
+`ReflectiveCard.tsx` 与 `reflective-card-surface.ts` 基于用户提供的 React Bits [Reflective Card TS-CSS](https://reactbits.dev/components/reflective-card) 源码，使用同目录许可证。保留柔光箱和指针高光计算，适配足迹 SVG 卡面和共用画布。摄像头、视频和示例图标未接入，无新增依赖。

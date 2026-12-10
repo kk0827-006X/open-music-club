@@ -1,4 +1,5 @@
 import { serializeCardArtwork } from './card-export.ts';
+import { ReflectiveCard } from '../../shared/react/react-bits/ReflectiveCard.tsx';
 import { forwardRef, useId } from 'react';
 import type { MemoryCard } from '../../services/music/footprint.ts';
 import { formatDate } from './format.ts';
@@ -31,7 +32,7 @@ export const CardArtwork = forwardRef<
     footer,
   } = cardLayout(card);
   const notesTop = listTop + tracks.length * step;
-  return (
+  const artwork = (
     <svg
       ref={ref}
       xmlns="http://www.w3.org/2000/svg"
@@ -218,6 +219,7 @@ export const CardArtwork = forwardRef<
       </text>
     </svg>
   );
+  return <ReflectiveCard>{artwork}</ReflectiveCard>;
 });
 
 // 只序列化本组件产生的 SVG，并将站点主题令牌固化到可离线打开的文件。

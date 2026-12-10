@@ -85,6 +85,45 @@ describe('音乐足迹安全与持久化', () => {
       .expect(201);
     return response.body.card;
   }
+  it('今日记录按站点午夜筛选，预览不入库，大选集保存后仍完整且按成员隔离', async () => {
+    const { day } = (await member.get('/api/footprint/timeline/today').expect(200)).body;
+    const start = Date.parse(`${day}T00:00:00+08:00`);
+    const owner = database
+      .prepare('SELECT id FROM users WHERE email=?')
+      .get('member@example.com').id;
+    const foreign = database
+      .prepare('SELECT id FROM users WHERE email=?')
+      .get('other@example.com').id;
+    const insert = database.prepare(`INSERT INTO playback_events
+      (user_id,source,source_id,title,artist,duration_ms,played_at) VALUES (?,'local','1','测试','测试',60000,?)`);
+    const stamp = (time) => new Date(time).toISOString().replace('T', ' ').slice(0, 19);
+    insert.run(owner, stamp(start - 1000));
+    insert.run(owner, stamp(start + 86400000));
+    const foreignId = Number(insert.run(foreign, stamp(start)).lastInsertRowid);
+    for (let i = 0; i < 550; i++) insert.run(owner, stamp(start + i * 1000));
+    const today = (await member.get('/api/footprint/timeline/today').expect(200)).body;
+    const eventIds = today.events.map(({ id }) => id);
+    assert.equal(eventIds.length, 550);
+    const input = { title: '今日回忆', day, eventIds };
+    const preview = await member.post('/api/footprint/cards/preview').send(input).expect(200);
+    assert.equal(preview.body.card.data.trackCount, 550);
+    assert.equal((await member.get('/api/footprint/cards')).body.total, 0);
+    await member
+      .post('/api/footprint/cards/preview')
+      .send({ ...input, eventIds: [foreignId] })
+      .expect(404);
+    const saved = await member.post('/api/footprint/cards').send(input).expect(201);
+    const id = saved.body.card.id;
+    const reopened = await member.get(`/api/footprint/cards/${id}`).expect(200);
+    assert.equal(reopened.body.card.eventIds.length, 550);
+    assert.equal(reopened.body.card.data.trackCount, 550);
+    await other.get(`/api/footprint/cards/${id}`).expect(404);
+    await member.delete(`/api/footprint/cards/${id}`).expect(200);
+    assert.equal(
+      database.prepare('SELECT COUNT(*) AS n FROM footprint_card_selections').get().n,
+      0,
+    );
+  });
   async function post() {
     const ownCard = await card();
     const response = await member

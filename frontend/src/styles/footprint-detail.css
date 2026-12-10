@@ -46,7 +46,7 @@
   justify-items: center;
   gap: 12px;
 }
-.footprint-page .fp-detail .fp-detail-card svg {
+.footprint-page .fp-detail .fp-detail-card .fp-reflective-card {
   width: min(100%, 340px);
   height: auto;
   border-radius: 15px;

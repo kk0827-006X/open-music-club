@@ -226,6 +226,13 @@ export function createFootprintClient(fetcher: Fetcher = globalThis.fetch.bind(g
         undefined,
         signal,
       ),
+    today: (signal?: AbortSignal) =>
+      request<{ day: string; events: FootprintEvent[] }>(
+        '/api/footprint/timeline/today',
+        'GET',
+        undefined,
+        signal,
+      ),
     saveNote: (eventId: number, content: string, signal?: AbortSignal) =>
       request(`/api/footprint/events/${eventId}/note`, 'PUT', { content }, signal),
     deleteNote: (eventId: number, signal?: AbortSignal) =>
@@ -254,12 +261,22 @@ export function createFootprintClient(fetcher: Fetcher = globalThis.fetch.bind(g
       eventIds: number[],
       signal?: AbortSignal,
       style: CardStyle = 'auto',
+      day?: string,
     ) =>
       (
         await request<{ card: MemoryCard }>(
           '/api/footprint/cards',
           'POST',
-          { title, eventIds, style },
+          { title, eventIds, style, day },
+          signal,
+        )
+      ).card,
+    previewCard: async (eventIds: number[], signal: AbortSignal, day?: string) =>
+      (
+        await request<{ card: MemoryCard }>(
+          '/api/footprint/cards/preview',
+          'POST',
+          { title: '我的听歌回忆', eventIds, day },
           signal,
         )
       ).card,
