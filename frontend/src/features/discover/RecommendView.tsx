@@ -34,10 +34,12 @@ function TrackList({ tracks, onPlay, onEnqueue }: TrackActions & { tracks: Music
               {track.artist} · {track.duration}
             </small>
           </div>
-          <div className="discover-track-actions">
+          <div className="track-row-actions">
             {onPlay && (
               <IconButton
                 icon="play"
+                className="track-row-action track-row-play"
+                title="播放"
                 data-discover-play={track.key}
                 aria-label={`播放 ${track.title}`}
                 onClick={() => onPlay(track)}
@@ -46,8 +48,10 @@ function TrackList({ tracks, onPlay, onEnqueue }: TrackActions & { tracks: Music
             {onEnqueue && (
               <IconButton
                 icon="plus"
+                className="track-row-action"
+                title="加入队列"
                 data-discover-enqueue={track.key}
-                aria-label={`将 ${track.title} 加入队列`}
+                aria-label={`加入队列 ${track.title}`}
                 onClick={() => onEnqueue(track)}
               />
             )}

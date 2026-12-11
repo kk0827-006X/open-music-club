@@ -21,6 +21,7 @@
   .archive-switcher {
     transition-duration: 0ms;
   }
+  .track-row-action,
   .user-icon-button,
   .user-playlist-name {
     transition-duration: 0ms;

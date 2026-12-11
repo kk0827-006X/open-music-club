@@ -280,6 +280,45 @@ describe('网易云 API 白名单', () => {
     assert.equal(response.body.songs.length, 2);
     assert.deepEqual(calls, [{ moduleName: 'album', parameters: { id: '6590' } }]);
   });
+  it('按曲风取歌仅登录可读，只允许既定标签和有限的返回数量', async () => {
+    const endpoint = '/api/netease/style/songs';
+    assert.equal((await request(server).get(endpoint + '?style=rock')).status, 401);
+    for (const query of [
+      '',
+      'style=other',
+      'style=pop&style=jazz',
+      'style=pop&limit=0',
+      'style=pop&limit=21',
+    ]) {
+      assert.equal((await memberAgent.get(endpoint + '?' + query)).status, 400);
+    }
+    assert.deepEqual(calls, []);
+    neteaseService.call = async (moduleName, parameters) => {
+      calls.push({ moduleName, parameters });
+      return { code: 200, data: { songs: Array.from({ length: 14 }, (_, id) => ({ id })) } };
+    };
+    for (const [style, tagId] of [
+      ['pop', 1000],
+      ['rock', 1008],
+      ['jazz', 1011],
+      ['folk', 1003],
+    ]) {
+      const response = await memberAgent.get(
+        endpoint + '?style=' + style + '&limit=12&tagId=7&cursor=99&sort=9&cookie=ignore',
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(calls.at(-1), {
+        moduleName: 'styleSongs',
+        parameters: { tagId, size: 12, cursor: 0, sort: 0 },
+      });
+      assert.equal(response.body.data.songs.length, 12);
+    }
+    neteaseService.call = async () => ({ code: 503, message: '内部上游错误' });
+    const unavailable = await memberAgent.get(endpoint + '?style=rock');
+    assert.equal(unavailable.status, 502);
+    assert.deepEqual(unavailable.body, { success: false, message: '网易云服务暂时不可用' });
+  });
+
   it('歌手曲目仅登录可读，校验分页并剔除凭据和任意上游参数', async () => {
     assert.equal(
       (await request(server).get('/api/netease/artist/songs?id=1').timeout({ deadline: 15_000 }))

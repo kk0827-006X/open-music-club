@@ -53,13 +53,13 @@ describe('发现页推荐数据', () => {
       async (url) =>
         openUrl(url).pathname === '/api/local/music'
           ? reply({ success: true, tracks: [] })
-          : reply({ code: 200, result: { songs: [] } }),
+          : reply({ code: 200, data: { songs: [] } }),
       async () => [],
     );
     assert.deepEqual(await empty.load(), { latest: [], forYou: [], genres: [] });
   });
 
-  it('保留站内上传顺序，按近期歌手排序且只向网易云搜索预设曲风', async () => {
+  it('保留站内上传顺序，按近期歌手排序且只请求预设曲风标签', async () => {
     const { createDiscoverClient } = await import('../frontend/src/services/music/discover.ts');
     const requests = [];
     const controller = new AbortController();
@@ -80,11 +80,11 @@ describe('发现页推荐数据', () => {
             ],
           });
         }
-        assert.equal(target.pathname, '/api/netease/search');
-        assert.equal(target.searchParams.get('type'), '1');
+        assert.equal(target.pathname, '/api/netease/style/songs');
+        assert.equal(target.searchParams.get('limit'), '10');
         return reply({
           code: 200,
-          result: {
+          data: {
             songs: [
               neteaseTrack(2, '不同的歌曲', 'https://p1.music.126.net/2.jpg'),
               neteaseTrack(6, '忽略歌手', 'https://p1.music.126.net/6.jpg'),
@@ -117,9 +117,9 @@ describe('发现页推荐数据', () => {
     );
     assert.deepEqual(
       requests
-        .filter(({ pathname }) => pathname === '/api/netease/search')
-        .map(({ searchParams }) => searchParams.get('keywords')),
-      ['华语流行', '摇滚', '爵士', '民谣'],
+        .filter(({ pathname }) => pathname === '/api/netease/style/songs')
+        .map(({ searchParams }) => searchParams.get('style')),
+      ['pop', 'rock', 'jazz', 'folk'],
     );
   });
 
@@ -144,10 +144,10 @@ describe('发现页推荐数据', () => {
             })),
           });
         }
-        if (target.searchParams.get('keywords') === '爵士') return reply({}, 502);
+        if (target.searchParams.get('style') === 'jazz') return reply({}, 502);
         return reply({
           code: 200,
-          result: {
+          data: {
             songs: Array.from({ length: 12 }, () => neteaseTrack(nextId++, '网易云歌手')),
           },
         });
@@ -204,7 +204,7 @@ describe('发现页推荐数据', () => {
       async (url, { signal }) => {
         requests.push(url);
         assert.equal(signal, controller.signal);
-        if (openUrl(url).pathname === '/api/netease/search') controller.abort(reason);
+        if (openUrl(url).pathname === '/api/netease/style/songs') controller.abort(reason);
         return reply({});
       },
       async () => [],

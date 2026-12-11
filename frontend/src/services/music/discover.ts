@@ -12,10 +12,10 @@ import {
 } from './search.ts';
 
 const GENRES = [
-  { key: 'pop', label: '流行', keyword: '华语流行' },
-  { key: 'rock', label: '摇滚', keyword: '摇滚' },
-  { key: 'jazz', label: '爵士', keyword: '爵士' },
-  { key: 'folk', label: '民谣', keyword: '民谣' },
+  { key: 'pop', label: '流行' },
+  { key: 'rock', label: '摇滚' },
+  { key: 'jazz', label: '爵士' },
+  { key: 'folk', label: '民谣' },
 ] as const;
 const GENRE_LIMIT = 10;
 const LATEST_LIMIT = 12;
@@ -68,17 +68,18 @@ export function createDiscoverClient(
     }),
   ).recentPlayed,
 ) {
-  async function genreSongs(keyword: string, signal?: AbortSignal): Promise<MusicItem[]> {
-    const query = new URLSearchParams({ keywords: keyword, type: '1', limit: String(GENRE_LIMIT) });
-    const response = await fetcher(`/api/netease/search?${query}`, {
+  async function genreSongs(style: string, signal?: AbortSignal): Promise<MusicItem[]> {
+    const query = new URLSearchParams({ style, limit: String(GENRE_LIMIT) });
+    const response = await fetcher(`/api/netease/style/songs?${query}`, {
       credentials: 'same-origin',
       signal,
     });
-    if (!response.ok) throw new Error('推荐搜索暂时不可用');
-    const body = await response.json();
-    if (!body || typeof body !== 'object' || !('code' in body) || body.code !== 200)
-      throw new Error('推荐搜索暂时不可用');
-    return uniqueDiscoverSongs(toNeteaseSearchItems(body, 'song')).slice(0, GENRE_LIMIT);
+    if (!response.ok) throw new Error('网易云曲风暂时不可用');
+    const body = (await response.json()) as { code?: number; data?: { songs?: unknown } } | null;
+    if (body?.code !== 200 || !Array.isArray(body.data?.songs))
+      throw new Error('网易云曲风暂时不可用');
+    const result = { songs: body.data.songs };
+    return uniqueDiscoverSongs(toNeteaseSearchItems({ result }, 'song')).slice(0, GENRE_LIMIT);
   }
 
   async function load(signal?: AbortSignal): Promise<DiscoverFeed> {
@@ -104,10 +105,10 @@ export function createDiscoverClient(
         return tracks.filter((track) => track?.playable).map(toPersonalSong);
       }),
       Promise.all(
-        GENRES.map(async ({ key, label, keyword }) => ({
+        GENRES.map(async ({ key, label }) => ({
           key,
           label,
-          tracks: await available(() => genreSongs(keyword, signal)),
+          tracks: await available(() => genreSongs(key, signal)),
         })),
       ),
     ]);

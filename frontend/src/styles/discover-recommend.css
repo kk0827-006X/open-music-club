@@ -18,8 +18,7 @@
 }
 
 .discover-feed-toolbar button,
-.discover-feed-heading button,
-.discover-track-actions button {
+.discover-feed-heading button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -150,18 +149,7 @@
   font-size: 0.7rem;
 }
 
-.discover-track-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.discover-track-actions button {
-  min-width: 32px;
-  padding: 0;
-}
-
-.discover-feed-heading button:hover,
-.discover-track-actions button:hover {
+.discover-feed-heading button:hover {
   background: var(--color-surface-24);
 }
 
