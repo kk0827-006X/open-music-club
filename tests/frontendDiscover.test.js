@@ -30,7 +30,33 @@ async function render(harness, props) {
 }
 
 describe('发现页推荐', () => {
-  it('以页面顺序播放全部可见歌曲，以来源与曲目 ID 去重并保留跨来源同 ID 的歌曲', async () => {
+  it('大封套的正面、斜转和抽出角点都留在画布内', async () => {
+    const { fitShelfProjection } =
+      await import('../frontend/src/features/discover/recommend-shelf-scene.ts');
+    const cameraDistance = 960;
+    const height = 680;
+    const scale = 218;
+    for (const [y, z, turn] of [
+      [68, 0, 0],
+      [82, -105, 1.32],
+      [82, -105, -1.32],
+      [68, 110, 0.62],
+      [-68, 110, 0.62],
+      [0, 360, 1.32],
+    ]) {
+      const fitted = fitShelfProjection(y, z, turn, scale, cameraDistance, height);
+      const edgeDepth =
+        fitted.z +
+        1.1 * scale * Math.abs(Math.sin(turn)) +
+        0.075 * scale * Math.abs(Math.cos(turn));
+      const projectedEdge =
+        ((Math.abs(fitted.y) + 1.1 * scale) * cameraDistance) / (cameraDistance - edgeDepth);
+      assert.ok(projectedEdge <= height / 2 - 20 + 1e-7);
+    }
+    assert.deepEqual(fitShelfProjection(0, 0, 0, 90, cameraDistance, height), { y: 0, z: 0 });
+  });
+
+  it('合辑按来源和曲目 ID 去重，跨来源同 ID 仍可播放或入队', async () => {
     const uploaded = track('local', 8, { coverUrl: 'https://outside.example/cover.jpg' });
     const netease = track('netease', 8, { title: '网易云歌曲' });
     const genreTrack = track('local', 9);
@@ -44,7 +70,9 @@ describe('发现页推荐', () => {
             feed({
               latest: [uploaded],
               forYou: [{ ...uploaded, key: '旧格式:8' }, netease],
-              genres: [{ key: 'pop', label: '流行', tracks: [netease, genreTrack] }],
+              genres: [
+                { key: 'pop', label: '流行', tracks: [netease, genreTrack, netease, uploaded] },
+              ],
             }),
         },
         play: async (item) => {
@@ -55,18 +83,59 @@ describe('发现页推荐', () => {
           playlists.push(items);
         },
       });
+      assert.equal(h.query('[data-discover-section]'), null);
+      await h.click('[data-discover-album="latest"]');
       const cover = h.require('[data-discover-section="latest"] img');
       assert.equal(cover.getAttribute('src'), '/images/album-placeholder-01.svg');
       await h.click('[data-discover-play="local:8"]');
-      await h.click('[data-discover-genre="pop"] [data-discover-enqueue="local:9"]');
-      await h.click('[data-discover-play-all]');
+      await h.click('[data-discover-album="pop"]');
+      assert.equal(h.query('[data-discover-section="latest"]'), null);
+      await h.click('[data-discover-section="pop"] [data-discover-enqueue="local:9"]');
+      await h.click('[data-discover-play-album]');
       assert.deepEqual(plays, [uploaded]);
       assert.deepEqual(queue, [genreTrack]);
-      assert.deepEqual(playlists, [[uploaded, netease, genreTrack]]);
+      assert.deepEqual(playlists, [[netease, genreTrack, uploaded]]);
     });
   });
 
-  it('猜你喜欢换批在客户端轮转，全部播放交付本批曲目', async () => {
+  it('直接展示六张合辑，将换批和播放保留在各自的曲目面板', async () => {
+    let loads = 0;
+    await withReactHarness(async (h) => {
+      await render(h, {
+        client: {
+          load: async () => {
+            loads += 1;
+            return feed({
+              latest: [track('local', 1)],
+              forYou: [track('netease', 1)],
+              genres: ['pop', 'rock', 'jazz', 'folk'].map((key) => ({
+                key,
+                label: key,
+                tracks: [],
+              })),
+            });
+          },
+        },
+      });
+      const albums = () =>
+        [...h.require('[aria-label="推荐合辑"]').querySelectorAll('[data-discover-album]')].map(
+          (album) => album.dataset.discoverAlbum,
+        );
+      assert.deepEqual(albums(), ['latest', 'for-you', 'pop', 'rock', 'jazz', 'folk']);
+      await h.click('[data-discover-album="latest"]');
+      assert.ok(h.require('[data-discover-song]'));
+      assert.equal(h.query('[data-discover-group]'), null);
+      assert.equal(h.query('[data-discover-play-all]'), null);
+      assert.equal(h.query('[data-discover-guess-refresh]'), null);
+      await h.click('[data-discover-album="for-you"]');
+      assert.equal(h.query('[data-discover-section="latest"]'), null);
+      assert.ok(h.require('[data-discover-guess-refresh]'));
+      assert.deepEqual(albums(), ['latest', 'for-you', 'pop', 'rock', 'jazz', 'folk']);
+      assert.equal(loads, 1);
+    });
+  });
+
+  it('猜你喜欢换批在客户端轮转，播放本辑交付本批曲目', async () => {
     const forYou = Array.from({ length: 8 }, (_, index) => track('local', index + 1));
     let loadCount = 0;
     const playlists = [];
@@ -82,6 +151,7 @@ describe('发现页推荐', () => {
           playlists.push(items.map((item) => item.key));
         },
       });
+      await h.click('[data-discover-album="for-you"]');
       const displayed = () =>
         [
           ...h
@@ -98,7 +168,7 @@ describe('发现页推荐', () => {
       ]);
       await h.click('[data-discover-guess-refresh]');
       assert.deepEqual(displayed(), ['local:7', 'local:8']);
-      await h.click('[data-discover-play-all]');
+      await h.click('[data-discover-play-album]');
       assert.deepEqual(playlists, [['local:7', 'local:8']]);
       await h.click('[data-discover-guess-refresh]');
       assert.equal(displayed()[0], 'local:1');
@@ -109,11 +179,14 @@ describe('发现页推荐', () => {
   it('候选不足时保留当前曲目，并显示简明反馈', async () => {
     await withReactHarness(async (h) => {
       await render(h, { client: { load: async () => feed({ forYou: [track('local', 1)] }) } });
+      await h.click('[data-discover-album="for-you"]');
       await h.click('[data-discover-guess-refresh]');
       assert.match(h.require('[data-discover-status]').textContent, /推荐曲目不足/);
       assert.ok(h.require('[data-discover-song="local:1"]'));
+      await h.click('[data-discover-album="latest"]');
       assert.match(h.require('[data-discover-section="latest"]').textContent, /没有上传歌曲/);
-      assert.match(h.require('[aria-label="曲风推荐"]').textContent, /没有曲风推荐/);
+      await h.click('[data-discover-album="latest"]');
+      assert.equal(h.query('[data-discover-section]'), null);
     });
   });
 
@@ -137,6 +210,7 @@ describe('发现页推荐', () => {
       await h.flush();
       pending[0].resolve(feed({ latest: [track('local', 1, { title: '已取消结果' })] }));
       await h.flush();
+      await h.click('[data-discover-album="latest"]');
       assert.ok(h.require('[data-discover-song="local:2"]'));
       assert.equal(h.query('[data-discover-song="local:1"]'), null);
     });
@@ -157,11 +231,12 @@ describe('发现页推荐', () => {
         },
       });
       assert.equal(h.require('[data-discover-status]').textContent, '推荐暂时无法加载。');
-      assert.equal(h.require('[data-discover-play-all]').disabled, true);
+      assert.equal(h.query('[data-discover-play-album]'), null);
       await h.click('[data-discover-retry]');
+      await h.click('[data-discover-album="latest"]');
       assert.ok(h.require('[data-discover-song="local:1"]'));
-      await h.click('[data-discover-play-all]');
-      assert.equal(h.require('[data-discover-status]').textContent, '推荐曲目暂时无法播放。');
+      await h.click('[data-discover-play-album]');
+      assert.equal(h.require('[data-discover-status]').textContent, '这张合辑暂时无法播放。');
     });
   });
 });
