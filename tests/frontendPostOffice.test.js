@@ -320,7 +320,7 @@ describe('乐笺邮局前端', () => {
     );
   });
 
-  it('原生 React 邮局页复用统一侧栏、合并信箱、精简写信页并按需聚合设置', async () => {
+  it('邮局保留四个栏目、合并信箱、精简写信页并按需聚合设置', async () => {
     const calls = [];
     const cleanedAttachments = [];
     let submits = 0;
@@ -485,26 +485,26 @@ describe('乐笺邮局前端', () => {
     await withReactHarness(
       async (h) => {
         const { default: PostOfficePage } = await load('features/post-office/PostOfficePage.tsx');
-        await h.render(
-          h.React.createElement(PostOfficePage, {
+        const postRef = h.React.createRef();
+        function TestPostOffice() {
+          const [section, setSection] = h.React.useState('inbox');
+          return h.React.createElement(PostOfficePage, {
+            ref: postRef,
             active: true,
+            section,
+            onSectionChange: setSection,
             client,
             personalLibrary: { profile: async () => ({ nickname: '当前测试者' }) },
             play: async () => {
               played += 1;
             },
             enqueue: () => {},
-          }),
-        );
-
-        // 统一布局：可拖动分隔线 + LineSidebar 4 项标签 + 唯一右上角写信入口
-        h.require('.sidebar-layout--post');
-        h.require('button.sidebar-divider[role="separator"]');
-        assert.deepEqual(
-          [...h.document.querySelectorAll('[data-post-tab]')].map((el) => el.dataset.postTab),
-          ['inbox', 'gallery', 'penpals', 'trash'],
-        );
-        assert.match(h.require('.post-eyebrow').textContent, /乐笺邮局/);
+          });
+        }
+        const selectSection = (section) =>
+          h.React.act(async () => postRef.current.selectSection(section));
+        await h.render(h.React.createElement(TestPostOffice));
+        assert.equal(h.query('button.sidebar-divider'), null);
         assert.equal(h.document.querySelectorAll('[data-post-new]').length, 1);
 
         // 读信与播放
@@ -536,7 +536,7 @@ describe('乐笺邮局前端', () => {
         await h.click('[data-post-prefs-close]');
 
         // 明信片只在展开后展示正文，播放独立操作。
-        await h.click('[data-post-tab="gallery"]');
+        await selectSection('gallery');
         assert.equal(calls.includes('collection'), false);
         assert.match(h.require('[data-post-content]').textContent, /明信片墙/);
         await h.flush();
@@ -572,20 +572,20 @@ describe('乐笺邮局前端', () => {
         assert.equal(h.document.querySelectorAll('[data-post-new]').length, 1);
 
         // 快速切换笔友档案 -> 回收站：旧请求被中止，不会覆盖新视图
-        await h.click('[data-post-tab="penpals"]');
-        await h.click('[data-post-tab="trash"]');
+        await selectSection('penpals');
+        await selectSection('trash');
         assert.equal(penPalSignal?.aborted, true);
         finishPenPals([]);
         await h.flush();
         assert.match(h.require('[data-post-content]').textContent, /回收站/);
 
         // 切回笔友档案检查内嵌城市选择
-        await h.click('[data-post-tab="penpals"]');
+        await selectSection('penpals');
         finishPenPals([]);
         await h.flush();
         assert.equal(h.query('[data-post-city] option[value="beijing"]'), null);
-        await h.click('[data-post-tab="trash"]');
-        await h.click('[data-post-tab="penpals"]');
+        await selectSection('trash');
+        await selectSection('penpals');
         finishPenPals([]);
         await h.flush();
         assert.equal(cityAttempts, 3);
@@ -613,7 +613,7 @@ describe('乐笺邮局前端', () => {
         await h.flush();
         assert.equal(h.require('[data-compose-send]').disabled, true);
         assert.equal(h.require('[data-compose-draft]').disabled, true);
-        await h.click('[data-post-tab="inbox"]');
+        await selectSection('inbox');
         finishUpload([
           {
             id: 51,

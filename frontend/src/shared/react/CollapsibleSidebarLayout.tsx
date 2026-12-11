@@ -3,7 +3,7 @@ import { Icon } from './ui.tsx';
 
 interface SidebarLayoutProps {
   active: boolean;
-  variant: 'user' | 'footprint' | 'post';
+  variant: 'user' | 'footprint';
   sidebarClassName: string;
   sidebar: ReactNode | ((expanded: boolean) => ReactNode);
   children: ReactNode;

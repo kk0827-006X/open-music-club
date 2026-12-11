@@ -1,99 +1,14 @@
-/* 乐笺邮局：复用全站壳层、可拖动侧栏、主题变量、字体与交互反馈。 */
-.archive-nav button[data-nav='post'] {
-  cursor: pointer;
-}
-.archive-nav button[data-nav='post']:hover,
-.archive-nav button[data-nav='post']:focus-visible {
-  color: var(--color-accent-01);
-}
-.album-archive[data-view='post'] {
-  overflow: clip;
-}
-.album-archive[data-view='post'] .archive-brand {
-  top: 19px;
-}
-.album-archive[data-view='post'] .archive-brand h1 {
-  font-size: 1.05rem;
-  letter-spacing: -0.02em;
-}
-.album-archive[data-view='post'] .archive-brand > p {
-  margin-top: 2px;
-  font-size: 0.43rem;
-}
-.album-archive[data-view='post'] .archive-brand > small {
-  display: none;
-}
-.album-archive[data-view='post']
-  :is(.album-wave-stage, .archive-selection-copy, .archive-callout, .archive-switcher) {
-  opacity: 0;
-  pointer-events: none;
-}
-
+/* 乐笺邮局的内容区，随音乐足迹共用外层布局。 */
 .post-office-page {
-  position: absolute;
-  inset: 0;
-  z-index: 25;
   display: grid;
-  grid-template-columns: minmax(175px, 23%) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: clamp(20px, 4vw, 65px);
-  overflow: clip;
-  padding: clamp(104px, 13vh, 134px) 4% 104px;
+  min-width: 0;
+  min-height: 0;
   color: var(--ink);
 }
 .post-office-page[hidden] {
   display: none;
 }
-
-/* 左侧栏：与音乐足迹、个人空间严格对齐 */
-.post-office-page .post-sidebar {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 14px;
-  min-width: 0;
-  min-height: 0;
-  padding-right: clamp(16px, 3vw, 42px);
-  border-right: 1px solid var(--hairline);
-}
-.post-office-page .post-eyebrow {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.17em;
-}
-.post-office-page .post-sidebar-unread {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  margin-left: 8px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--amber);
-  color: var(--on-action);
-  font-style: normal;
-  font-size: 0.6rem;
-  font-weight: 650;
-  vertical-align: middle;
-}
-.post-office-page .post-sidebar-foot {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.55rem;
-  letter-spacing: 0.14em;
-  line-height: 1.8;
-}
-.post-office-page .post-sidebar-foot i {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--success);
-}
-
 /* 右侧主壳 */
 .post-office-page .post-shell {
   display: grid;
@@ -1521,16 +1436,6 @@ dialog.post-wall-dialog[data-modal][open] {
   .post-penpal-head-actions {
     flex-direction: column;
     gap: 0;
-  }
-  .post-office-page {
-    padding: 88px 4% 104px;
-  }
-  .post-office-page .post-sidebar {
-    padding-right: 0;
-    border-right: 0;
-  }
-  .post-office-page .post-sidebar-foot {
-    display: none;
   }
 }
 

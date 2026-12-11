@@ -133,6 +133,7 @@ export function useArchiveKeyboard({
       if (modal && (key === 'Escape' || modal.inert)) return;
 
       const archivePage = page === 'archive';
+      const postPage = route === 'post';
       const archiveLoading =
         archivePage && scene && scene.entryPhase !== 'ready' && scene.entryPhase !== 'failed';
       if (!modal && (archiveLoading || settings.current?.open)) return;
@@ -164,25 +165,25 @@ export function useArchiveKeyboard({
           event.preventDefault();
           focusControl(currentNav());
         } else if (
-          page === 'user'
-            ? !user.current?.hasOpenDialog
-            : page === 'footprint'
-              ? !footprint.current?.hasOpenDialog
-              : page === 'post' && !post.current?.hasOpenDialog
+          postPage
+            ? !post.current?.hasOpenDialog
+            : page === 'user'
+              ? !user.current?.hasOpenDialog
+              : page === 'footprint' && !footprint.current?.hasOpenDialog
         ) {
           event.preventDefault();
           const back = find(
             page === 'user'
               ? '[data-user-back]'
-              : page === 'post'
+              : postPage
                 ? '[data-compose-cancel], [data-post-route-back], [data-detail-back]'
                 : '[data-fp-back]',
           );
           if (route === 'userUpload') show('userUploads');
           else if (isAvailable(back)) back.click();
           else if (!back) {
-            show('archive');
-            focusControl(navFocus('library'));
+            show(postPage ? 'footprint' : 'archive');
+            focusControl(postPage ? find('[data-post-tab="inbox"]') : navFocus('library'));
           }
         }
         return;
@@ -222,7 +223,7 @@ export function useArchiveKeyboard({
           find(
             page === 'user'
               ? '[data-user-tab][aria-current="page"]'
-              : page === 'post'
+              : postPage
                 ? '[data-post-tab][aria-current="page"]'
                 : '[data-fp-tab][aria-current="page"]',
           );
@@ -245,7 +246,7 @@ export function useArchiveKeyboard({
         ? find(
             page === 'user'
               ? '[data-user-content]'
-              : page === 'post'
+              : postPage
                 ? '[data-post-content]'
                 : '[data-fp-content]',
           )

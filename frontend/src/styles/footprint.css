@@ -59,6 +59,28 @@
   font-weight: 600;
   letter-spacing: 0.17em;
 }
+.footprint-page .fp-sidebar-nav {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.footprint-page .fp-sidebar-unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: var(--on-action);
+  font-style: normal;
+  font-size: 0.6rem;
+  font-weight: 650;
+  vertical-align: middle;
+}
 .footprint-page .fp-sidebar-foot {
   margin: 0;
   color: var(--muted);
@@ -79,6 +101,12 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
+}
+.footprint-page .fp-shell[data-fp-post='true'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.footprint-page .fp-shell[data-fp-post='true'] > :is(.fp-header, .fp-content, .fp-feedback) {
+  display: none;
 }
 .footprint-page .fp-header {
   position: relative;

@@ -36,7 +36,7 @@ async function prepare(page) {
 }
 
 async function openFavorites(page, mobile = false) {
-  for (let index = 0; index < 4; index++) await press(page, 'ArrowRight');
+  for (let index = 0; index < 3; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'user')).toBeFocused();
   await press(page, 'Enter');
   await expect(page).toHaveURL(/\/user$/);
@@ -76,20 +76,27 @@ test('从顶部导航进入档案墙，回车开专辑，逐层退出后给喜�
 
   await press(page, 'ArrowRight');
   await press(page, 'ArrowRight');
-  await expect(nav(page, 'post')).toBeFocused();
-  await press(page, 'Enter');
-  await expect(page).toHaveURL(/\/post$/);
-  await expect(nav(page, 'post')).toHaveAttribute('aria-current', 'page');
-  await nav(page, 'post').focus();
-  await press(page, 'ArrowDown');
-  await expect(page.locator('[data-post-tab="inbox"]')).toBeFocused();
-  await nav(page, 'post').focus();
-  await press(page, 'ArrowRight');
   await expect(nav(page, 'footprint')).toBeFocused();
   await press(page, 'Enter');
-  await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-view', 'footprint');
+  await expect(page).toHaveURL(/\/footprint$/);
+  await expect(page.locator('[data-fp-tab="timeline"]')).toBeVisible();
+  await nav(page, 'footprint').focus();
   await press(page, 'ArrowDown');
   await expect(page.locator('[data-fp-tab="timeline"]')).toBeFocused();
+  for (let index = 0; index < 4; index++) await press(page, 'ArrowDown');
+  const postalTab = page.locator('[data-post-tab="inbox"]');
+  await expect(postalTab).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page).toHaveURL(/\/footprint\/post$/);
+  await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-view', 'footprint');
+  await expect(postalTab).toHaveAttribute('aria-current', 'page');
+  await nav(page, 'footprint').focus();
+  await press(page, 'ArrowDown');
+  await expect(postalTab).toBeFocused();
+  await press(page, 'Escape');
+  await expect(page).toHaveURL(/\/footprint$/);
+  await expect(page.locator('[data-footprint-page]')).toHaveAttribute('data-fp-mode', 'timeline');
+  await expect(postalTab).toBeFocused();
   await press(page, 'Escape');
   await expect(nav(page, 'library')).toBeFocused();
   await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-view', 'archive');
@@ -144,7 +151,7 @@ test('方向键在设置弹窗内移动，输入框保留光标操作，队列�
   page,
 }) => {
   await prepare(page);
-  for (let index = 0; index < 6; index++) await press(page, 'ArrowRight');
+  for (let index = 0; index < 5; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'settings')).toBeFocused();
   await press(page, 'Enter');
   const settings = page.locator('[data-settings-dialog]');
@@ -158,7 +165,7 @@ test('方向键在设置弹窗内移动，输入框保留光标操作，队列�
   await press(page, 'Escape');
   await expect(settings).toBeHidden();
   await expect(nav(page, 'settings')).toBeFocused();
-  for (let index = 0; index < 4; index++) await press(page, 'ArrowLeft');
+  for (let index = 0; index < 3; index++) await press(page, 'ArrowLeft');
   await expect(nav(page, 'search')).toBeFocused();
   await press(page, 'Enter');
   const input = page.getByRole('searchbox', { name: '搜索音乐' });

@@ -26,6 +26,8 @@ export function usePostOfficeState({
   enqueue,
   loadProfile,
   finishSection,
+  section,
+  setSection,
 }: {
   active: boolean;
   api: PostOfficeClient;
@@ -33,9 +35,10 @@ export function usePostOfficeState({
   enqueue: (song: SearchItem) => void;
   loadProfile?: () => Promise<{ nickname?: string } | null>;
   finishSection: () => void;
+  section: PostSection;
+  setSection: (section: PostSection) => void;
 }) {
   const latest = useLatest({ active, loadProfile, finishSection });
-  const [section, setSection] = useState<PostSection>('inbox');
   const [box, setBox] = useState<MailboxDirection>('in');
   const [filter, setFilter] = useState('');
   const [searchDraft, setSearchDraft] = useState('');

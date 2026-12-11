@@ -10,6 +10,7 @@ import {
   createSearchAlbumSelection,
   type SearchAlbumSelection,
 } from '../features/music-library/search-album.ts';
+import { POST_SECTIONS, type PostSection } from '../features/post-office/types.ts';
 import { PlayerView } from '../features/player/PlayerView.tsx';
 import { SettingsDialog } from '../features/settings/SettingsDialog.tsx';
 import {
@@ -30,7 +31,6 @@ const PostOfficePage = lazy(() => import('../features/post-office/PostOfficePage
 const tabs = [
   ['library', '音乐库', 'library'],
   ['search', '搜索', 'search'],
-  ['post', '邮局', 'comment'],
   ['footprint', '音乐足迹', 'route'],
   ['user', '用户', 'user'],
 ] as const;
@@ -88,6 +88,9 @@ export function WorkspaceView({
     inputRef,
   } = refs;
   const { page, route, visited, show, songQuery, setSongQuery } = navigation;
+  const postActive = route === 'post';
+  const [postSection, setPostSection] = useState<PostSection>('inbox');
+  const [postUnread, setPostUnread] = useState(0);
   const [searchAlbum, setSearchAlbum] = useState<SearchAlbumSelection>();
   const [keepPlayerVisible, setKeepPlayerVisible] = useState(readKeepPlayerVisible);
   const changePlayerVisibility = (enabled: boolean) => {
@@ -224,19 +227,6 @@ export function WorkspaceView({
               />
             )}
           </div>
-          <div data-post-host>
-            {visited.has('post') && (
-              <PostOfficePage
-                ref={post}
-                active={page === 'post'}
-                openFriends={openFriends}
-                role={role}
-                play={playerCommands.play}
-                enqueue={playerCommands.enqueue}
-                personalLibrary={client}
-              />
-            )}
-          </div>
           <div data-footprint-host>
             {visited.has('footprint') && (
               <FootprintPage
@@ -246,6 +236,37 @@ export function WorkspaceView({
                 enqueue={playerCommands.enqueue}
                 client={footprints}
                 revision={footprintRevision}
+                postOffice={{
+                  active: postActive,
+                  onLeave: () => show('footprint'),
+                  section: postSection,
+                  items: POST_SECTIONS.map((entry) => ({
+                    ...entry,
+                    data: { 'data-post-tab': entry.id },
+                    unread: entry.id === 'inbox' ? postUnread : 0,
+                    select: () => {
+                      if (post.current) post.current.selectSection(entry.id);
+                      else setPostSection(entry.id);
+                      if (!postActive) show('post');
+                    },
+                  })),
+                  content: (
+                    <Suspense fallback={null}>
+                      <PostOfficePage
+                        ref={post}
+                        active={postActive}
+                        section={postSection}
+                        onSectionChange={setPostSection}
+                        onUnreadChange={setPostUnread}
+                        openFriends={openFriends}
+                        role={role}
+                        play={playerCommands.play}
+                        enqueue={playerCommands.enqueue}
+                        personalLibrary={client}
+                      />
+                    </Suspense>
+                  ),
+                }}
               />
             )}
           </div>

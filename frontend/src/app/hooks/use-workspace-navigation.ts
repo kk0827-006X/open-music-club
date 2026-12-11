@@ -37,6 +37,6 @@ export function useWorkspaceNavigation({
       library.current?.resetDetail();
       setVisited((previous) => (previous.has(page) ? previous : new Set(previous).add(page)));
     }
-  }, [page, library]);
+  }, [page, route, library]);
   return { page, route, visited, show, songQuery, setSongQuery };
 }

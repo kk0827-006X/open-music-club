@@ -27,10 +27,14 @@ export interface ComposeInitial {
 
 export interface PostOfficePageHandle {
   readonly hasOpenDialog: boolean;
+  selectSection: (section: PostSection) => void;
 }
 
 export interface PostOfficePageProps {
   active: boolean;
+  section: PostSection;
+  onSectionChange: (section: PostSection) => void;
+  onUnreadChange?: (unread: number) => void;
   role?: 'user' | 'admin';
   play: (song: SearchItem) => Promise<void> | void;
   enqueue: (song: SearchItem) => void;

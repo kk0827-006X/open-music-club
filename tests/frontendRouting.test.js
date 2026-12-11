@@ -11,6 +11,8 @@ it('集中路由表只允许已实现的业务页面作为登录返回地址', a
   }
   assert.equal(loginDestination('/admin/applications'), '/admin/applications');
   assert.equal(loginDestination('/upload'), '/user/uploads/new');
+  assert.equal(loginDestination('/post'), '/footprint/post');
+  assert.equal(workspaceParent(workspacePage('/footprint/post')), 'footprint');
   assert.equal(workspacePage('/upload'), 'userUpload');
   assert.equal(workspaceParent(workspacePage('/user/uploads')), 'user');
   assert.equal(workspaceParent(workspacePage('/user/uploads/new')), 'user');

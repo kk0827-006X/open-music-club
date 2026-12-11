@@ -7,12 +7,25 @@ import { CardEditor } from './CardEditor.tsx';
 import { CardRecordPicker } from './CardRecordPicker.tsx';
 import { CardShelf } from './CardShelf.tsx';
 import { useCardStyles } from './use-card-styles.ts';
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { IconButton, Modal, ModalAction } from '../../shared/react/ui.tsx';
 import { motion } from 'motion/react';
 import { useLatest } from '../../shared/react/hooks.ts';
 import { usePageMotion, useSectionTransition } from '../../shared/react/page-transitions.ts';
-import LineSidebar from '../../shared/react/LineSidebar.tsx';
+import {
+  FootprintSidebar,
+  footprintTabs,
+  type FootprintTab,
+  type FootprintSidebarItem,
+} from './FootprintSidebar.tsx';
 import { CollapsibleSidebarLayout } from '../../shared/react/CollapsibleSidebarLayout.tsx';
 import type { MusicActions } from '../../shared/music.ts';
 import {
@@ -26,7 +39,6 @@ import {
   type MemoryCard,
 } from '../../services/music/footprint.ts';
 import { siteOffset, toFootprintSong } from './format.ts';
-type Tab = 'timeline' | 'milestone' | 'studio' | 'square';
 type Dialog = { kind: 'share'; card: MemoryCard } | { kind: 'card' | 'post'; id: number } | null;
 export interface FootprintPageHandle {
   readonly hasOpenDialog: boolean;
@@ -37,25 +49,31 @@ export interface FootprintPageProps {
   enqueue?: MusicActions['enqueue'];
   client?: ReturnType<typeof createFootprintClient>;
   revision?: number;
+  postOffice?: {
+    active: boolean;
+    content: ReactNode;
+    onLeave: () => void;
+    section: string;
+    items: FootprintSidebarItem[];
+  };
 }
-const tabs: { id: Tab; label: string; english: string; title: string }[] = [
-  { id: 'timeline', label: '时光轴', english: 'TIMELINE', title: '音乐足迹时光轴' },
-  { id: 'milestone', label: '听歌里程', english: 'MILESTONE', title: '我的听歌里程' },
-  { id: 'studio', label: '回忆卡片', english: 'CARD STUDIO', title: '回忆卡片工坊' },
-  { id: 'square', label: '足迹广场', english: 'SQUARE', title: '足迹广场' },
-];
 
 export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>(
-  function FootprintPage({ active, play, enqueue, client, revision = 0 }, ref) {
+  function FootprintPage(
+    { active: pageActive, play, enqueue, client, revision = 0, postOffice },
+    ref,
+  ) {
+    const showPost = postOffice?.active ?? false;
+    const active = pageActive && !showPost;
     const api = useMemo(() => client ?? createFootprintClient(), [client]);
-    const pageMotion = usePageMotion(active);
+    const pageMotion = usePageMotion(pageActive);
     const {
       changing,
       run: transitionSection,
       finish: finishSection,
-    } = useSectionTransition(active);
+    } = useSectionTransition(pageActive);
     const latest = useLatest({ active, play, enqueue });
-    const [tab, setTab] = useState<Tab>('timeline');
+    const [tab, setTab] = useState<FootprintTab>('timeline');
     const [studioView, setStudioView] = useState<'records' | 'cards'>('records');
     const [squareFilter, setSquareFilter] = useState<'all' | 'mine'>('all');
     const [overview, setOverview] = useState<FootprintOverview | null>(null);
@@ -104,7 +122,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
       setPageOffset(0);
       setReload((value) => value + 1);
     };
-    const switchView = (next: Tab, id: number | null = null) => {
+    const switchView = (next: FootprintTab, id: number | null = null) => {
       invalidate();
       transitionSection(() => {
         setTab(next);
@@ -365,7 +383,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
         false,
       );
     };
-    const heading = tabs.find((item) => item.id === tab)!;
+    const heading = footprintTabs.find((item) => item.id === tab)!;
     const disabled = busy || loading;
     const moreComments = postId !== null &&
       detail &&
@@ -444,52 +462,28 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
       <motion.section
         className="footprint-page"
         data-footprint-page
-        data-active={active}
-        data-fp-mode={postId === null ? tab : 'detail'}
+        data-active={pageActive}
+        data-fp-mode={showPost ? 'post' : postId === null ? tab : 'detail'}
         {...pageMotion}
         aria-label="音乐足迹"
       >
         <CollapsibleSidebarLayout
-          active={active}
+          active={pageActive}
           variant="footprint"
           sidebarClassName="fp-sidebar"
           sidebar={(expanded) => (
-            <>
-              <p className="fp-eyebrow">MUSIC FOOTPRINT / 音乐足迹</p>
-              <LineSidebar
-                ariaLabel="音乐足迹功能"
-                items={tabs.map((item) => item.label)}
-                activeIndex={tabs.findIndex((item) => item.id === tab)}
-                enabled={active && expanded}
-                showIndex={false}
-                markerLength={26}
-                markerGap={12}
-                maxShift={12}
-                itemGap={20}
-                fontSize={0.83}
-                className="member-line-sidebar"
-                getItemProps={(index) => ({
-                  'data-fp-tab': tabs[index].id,
-                  title: tabs[index].label,
-                })}
-                renderLabel={(label, index) => (
-                  <>
-                    <strong>{label}</strong>
-                    <small>{tabs[index].english}</small>
-                  </>
-                )}
-                onItemClick={(index) => switchView(tabs[index].id)}
-              />
-              <p className="fp-sidebar-foot">
-                <i />
-                听过、写过、分享过
-                <br />
-                都算数。
-              </p>
-            </>
+            <FootprintSidebar
+              active={showPost ? postOffice?.section : tab}
+              enabled={pageActive && expanded}
+              postItems={postOffice?.items}
+              onChange={(next) => {
+                if (showPost) postOffice?.onLeave();
+                switchView(next);
+              }}
+            />
           )}
         >
-          <div className="fp-shell">
+          <div className="fp-shell" data-fp-post={showPost}>
             <header className="fp-header">
               <h2 className="sr-only">{postId !== null ? '足迹详情' : heading.title}</h2>
             </header>
@@ -689,6 +683,7 @@ export const FootprintPage = forwardRef<FootprintPageHandle, FootprintPageProps>
                 </button>
               )}
             </p>
+            {postOffice?.content}
           </div>
         </CollapsibleSidebarLayout>
         <CardEditor

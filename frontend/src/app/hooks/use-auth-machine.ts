@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
   adminPath,
+  legacyPostPath,
   legacyUploadPath,
   loginDestination,
   loginHref,
@@ -110,7 +111,10 @@ export function useAuthMachine(api: AppServices = services) {
     if (stage === 'login' && protectedRoute) {
       navigate(loginHref(destination.current), { replace: true });
     }
-    if (stage === 'workspace' && ['/', '/login', legacyUploadPath].includes(location.pathname)) {
+    if (
+      stage === 'workspace' &&
+      ['/', '/login', legacyUploadPath, legacyPostPath].includes(location.pathname)
+    ) {
       navigate(destination.current, { replace: true });
     }
   }, [location.pathname, location.search, location.hash, protectedRoute, stage, navigate]);

@@ -11,19 +11,22 @@ export const workspacePaths = {
   userUploads: '/user/uploads',
   userUpload: '/user/uploads/new',
   footprint: '/footprint',
-  post: '/post',
+  post: '/footprint/post',
 } as const;
 export type WorkspaceRoute = keyof typeof workspacePaths;
-export type WorkspacePage = Exclude<WorkspaceRoute, 'userUploads' | 'userUpload'>;
+export type WorkspacePage = Exclude<WorkspaceRoute, 'userUploads' | 'userUpload' | 'post'>;
 export const legacyUploadPath = '/upload';
+export const legacyPostPath = '/post';
 export const adminPath = '/admin/applications';
 export function workspacePage(pathname: string): WorkspaceRoute | undefined {
   if (pathname === legacyUploadPath) return 'userUpload';
+  if (pathname === legacyPostPath) return 'post';
   return (Object.keys(workspacePaths) as WorkspaceRoute[]).find(
     (page) => workspacePaths[page] === pathname,
   );
 }
 export function workspaceParent(route: WorkspaceRoute): WorkspacePage {
+  if (route === 'post') return 'footprint';
   return route === 'userUploads' || route === 'userUpload' ? 'user' : route;
 }
 // 登录返回地址只接受明确登记的业务路径，拒绝外站和未实现页面。

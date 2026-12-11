@@ -238,7 +238,7 @@ frontend/src/
 └─ styles/post-office.css               页面样式（只使用主题变量，无硬编码颜色）
 ```
 
-- 工作区通过 `/post` 进入邮局，首次访问时挂载页面。
+- 音乐足迹用同一份侧栏菜单列出八个入口。信箱、明信片、笔友档案和回收站紧接在足迹广场下方，点击后在右侧显示对应内容。新路径为 `/footprint/post`，旧链接 `/post` 会进入同一位置。
 - 页面只通过注入的 `play/enqueue` 接触全局播放器，不创建 `Audio`；
 - 用户内容统一经 `escapeHtml` 写入模板，短笺用 `white-space: pre-wrap` 保留换行；
 - 页面暴露 `hasOpenDialog`，写信/详情打开时按 Esc 先关闭子视图，而不是退出邮局；

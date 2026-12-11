@@ -111,10 +111,38 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
     await recipient.route(neteaseMedia, (route) =>
       route.fulfill({ contentType: 'audio/wav', body: wave() }),
     );
-    await page.goto('/post');
-    // 顶部品牌字标保持可见，左侧导航 4 项且分隔线可交互。
+    await page.goto('/footprint');
+    await expect(page.locator('[data-nav="post"]')).toHaveCount(0);
+    const sidebar = page.locator('.footprint-page .fp-sidebar');
+    const menu = sidebar.getByRole('navigation', { name: '音乐足迹功能' });
+    const menuButtons = menu.getByRole('button');
+    await expect(menuButtons).toHaveCount(8);
+    expect(
+      await menuButtons.evaluateAll((buttons) =>
+        buttons.map((button) => button.dataset.fpTab ?? button.dataset.postTab),
+      ),
+    ).toEqual([
+      'timeline',
+      'milestone',
+      'studio',
+      'square',
+      'inbox',
+      'gallery',
+      'penpals',
+      'trash',
+    ]);
+    await expect(sidebar.getByText('乐笺邮局')).toHaveCount(0);
+    await expect(sidebar.getByText('把一首歌和一句话')).toHaveCount(0);
+    await page.locator('[data-post-tab="gallery"]').click();
+    await expect(page).toHaveURL(/\/footprint\/post$/);
+    await expect(page.locator('[data-nav="footprint"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-post-tab="gallery"]')).toHaveAttribute('aria-current', 'page');
+    await page.locator('[data-post-tab="inbox"]').click();
+    // 邮局沿用足迹的外框，四个栏目保留在共用侧栏内。
     await expect(page.locator('.archive-brand')).toBeVisible();
-    await expect(page.locator('.post-office-page .sidebar-divider')).toBeVisible();
+    await expect(page.locator('.footprint-page .sidebar-divider')).toBeVisible();
+    await expect(page.locator('.footprint-page [data-post-page]')).toBeVisible();
+    await expect(page.locator('.post-office-page .sidebar-divider')).toHaveCount(0);
     await expect(page.locator('[data-post-tab]')).toHaveCount(4);
 
     const postcardId = await sendTrack(page, localLetter);
@@ -123,6 +151,7 @@ test('站内好友可以在邮局寄信，收件人分别播放本地及网易�
 
     const inbox = await recipient.newPage();
     await inbox.goto('/post');
+    await expect(inbox).toHaveURL(/\/footprint\/post$/);
     await readAndPlay(inbox, localLetter);
     await readAndPlay(inbox, neteaseLetter);
 
