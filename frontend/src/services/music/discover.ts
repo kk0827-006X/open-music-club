@@ -1,4 +1,5 @@
 import { FALLBACK_COVER, type MusicItem } from '../../shared/music.ts';
+import { createDiscoverGenreCache } from './discover-genre-cache.ts';
 import {
   createPersonalLibraryClient,
   toPersonalSong,
@@ -16,6 +17,16 @@ const GENRES = [
   { key: 'rock', label: '摇滚' },
   { key: 'jazz', label: '爵士' },
   { key: 'folk', label: '民谣' },
+  { key: 'hip-hop', label: '嘻哈说唱' },
+  { key: 'electronic', label: '电子' },
+  { key: 'rnb', label: 'R&B' },
+  { key: 'chinese-style', label: '国风' },
+  { key: 'classical', label: '古典' },
+  { key: 'anime', label: '二次元' },
+  { key: 'light-music', label: '轻音乐' },
+  { key: 'country', label: '乡村' },
+  { key: 'metal', label: '金属' },
+  { key: 'blues', label: '蓝调' },
 ] as const;
 const GENRE_LIMIT = 10;
 const LATEST_LIMIT = 12;
@@ -67,6 +78,7 @@ export function createDiscoverClient(
       signal: options?.signal ?? undefined,
     }),
   ).recentPlayed,
+  genreCache = createDiscoverGenreCache(GENRE_LIMIT),
 ) {
   async function genreSongs(style: string, signal?: AbortSignal): Promise<MusicItem[]> {
     const query = new URLSearchParams({ style, limit: String(GENRE_LIMIT) });
@@ -82,56 +94,125 @@ export function createDiscoverClient(
     return uniqueDiscoverSongs(toNeteaseSearchItems({ result }, 'song')).slice(0, GENRE_LIMIT);
   }
 
-  async function load(signal?: AbortSignal): Promise<DiscoverFeed> {
+  async function load(
+    signal?: AbortSignal,
+    onProgress?: (feed: DiscoverFeed) => void,
+  ): Promise<DiscoverFeed> {
+    signal?.throwIfAborted();
+    const refreshStarted = Date.now();
     let availableSources = 0;
-    async function available(get: () => Promise<MusicItem[]>): Promise<MusicItem[]> {
-      signal?.throwIfAborted();
-      try {
-        const items = await get();
-        signal?.throwIfAborted();
-        availableSources += 1;
-        return items;
-      } catch {
-        signal?.throwIfAborted();
-        return [];
-      }
+    let local: MusicItem[] = [];
+    let recent: MusicItem[] = [];
+    const genreTracks = new Map<string, MusicItem[]>();
+    const refreshed = new Set<string>();
+    for (const { key } of GENRES) {
+      const cached = genreCache.read(key);
+      if (cached?.tracks.length) genreTracks.set(key, cached.tracks);
     }
 
-    const [local, recent, searchedGenres] = await Promise.all([
-      available(() => fetchLocalSearchItems(fetcher, signal)),
-      available(async () => {
-        const tracks = await recentPlayed(signal);
-        if (!Array.isArray(tracks)) throw new Error('最近播放暂时不可用');
-        return tracks.filter((track) => track?.playable).map(toPersonalSong);
-      }),
-      Promise.all(
-        GENRES.map(async ({ key, label }) => ({
-          key,
-          label,
-          tracks: await available(() => genreSongs(key, signal)),
-        })),
+    function readGenres(): DiscoverGenre[] {
+      return GENRES.flatMap(({ key, label }) => {
+        const tracks = genreTracks.get(key);
+        return tracks?.length ? [{ key, label, tracks }] : [];
+      });
+    }
+
+    function buildFeed(genres: DiscoverGenre[], netease: MusicItem[]): DiscoverFeed {
+      const localSongs = uniqueDiscoverSongs(local);
+      const forYou = sortByRecentArtists(
+        uniqueDiscoverSongs([...netease, ...localSongs, ...recent]),
+        recent,
+      );
+      return { latest: localSongs.slice(0, LATEST_LIMIT), forYou, genres };
+    }
+
+    function publish() {
+      if (!onProgress) return;
+      const genres = readGenres();
+      onProgress(
+        buildFeed(
+          genres,
+          genres.flatMap(({ tracks }) => tracks),
+        ),
+      );
+    }
+
+    async function receive(get: () => Promise<MusicItem[]>, store: (tracks: MusicItem[]) => void) {
+      signal?.throwIfAborted();
+      let tracks: MusicItem[];
+      try {
+        tracks = await get();
+      } catch {
+        signal?.throwIfAborted();
+        return;
+      }
+      signal?.throwIfAborted();
+      availableSources += 1;
+      store(tracks);
+    }
+
+    if (genreTracks.size) publish();
+
+    await Promise.all([
+      receive(
+        () => fetchLocalSearchItems(fetcher, signal),
+        (tracks) => {
+          local = tracks;
+          if (tracks.length) publish();
+        },
+      ),
+      receive(
+        async () => {
+          const tracks = await recentPlayed(signal);
+          if (!Array.isArray(tracks)) throw new Error('最近播放暂时不可用');
+          return tracks.filter((track) => track?.playable).map(toPersonalSong);
+        },
+        (tracks) => {
+          recent = tracks;
+          if (tracks.length) publish();
+        },
+      ),
+      ...GENRES.map(({ key }) =>
+        receive(
+          () => genreSongs(key, signal),
+          (tracks) => {
+            const hadTracks = genreTracks.has(key);
+            if (tracks.length) genreTracks.set(key, tracks);
+            else genreTracks.delete(key);
+            refreshed.add(key);
+            genreCache.write(key, refreshStarted, tracks);
+            if (tracks.length || hadTracks) publish();
+          },
+        ),
       ),
     ]);
-    if (!availableSources) throw new Error('推荐暂时无法加载');
-    const netease = await completeNeteaseSongCovers(
-      uniqueDiscoverSongs(searchedGenres.flatMap(({ tracks }) => tracks)),
+    if (!availableSources && !genreTracks.size) throw new Error('推荐暂时无法加载');
+
+    const genres = readGenres();
+    const netease = uniqueDiscoverSongs(genres.flatMap(({ tracks }) => tracks));
+    if (!refreshed.size) return buildFeed(genres, netease);
+    const freshKeys = new Set(
+      genres
+        .filter(({ key }) => refreshed.has(key))
+        .flatMap(({ tracks }) => tracks.map((song) => song.key)),
+    );
+    const filled = await completeNeteaseSongCovers(
+      netease.filter(({ key }) => freshKeys.has(key)),
       fetcher,
       signal,
     );
-    const neteaseByKey = new Map(netease.map((song) => [song.key, song]));
-    const genres = searchedGenres
-      .filter(({ tracks }) => tracks.length)
-      .map(({ key, label, tracks }) => ({
-        key,
-        label,
-        tracks: tracks.map((song) => neteaseByKey.get(song.key) ?? song),
-      }));
-    const localSongs = uniqueDiscoverSongs(local);
-    const forYou = sortByRecentArtists(
-      uniqueDiscoverSongs([...netease, ...localSongs, ...recent]),
-      recent,
+    const filledByKey = new Map(filled.map((song) => [song.key, song]));
+    const updatedGenres = genres.map((genre) => {
+      const tracks = genre.tracks.map((song) => filledByKey.get(song.key) ?? song);
+      if (refreshed.has(genre.key) && tracks.some((song, index) => song !== genre.tracks[index])) {
+        genreCache.write(genre.key, refreshStarted, tracks);
+      }
+      return { ...genre, tracks };
+    });
+    return buildFeed(
+      updatedGenres,
+      netease.map((song) => filledByKey.get(song.key) ?? song),
     );
-    return { latest: localSongs.slice(0, LATEST_LIMIT), forYou, genres };
   }
 
   return { load };

@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createArchiveLighting } from '../../rhine/archive-lighting';
+import { assetUrl } from '../../rhine/asset-url';
 import { disposeThreeTree } from '../../rhine/three-resources';
 import { FALLBACK_COVER } from '../../shared/music';
 import { shelfColor } from './shelf-color';
@@ -13,9 +16,15 @@ export type ShelfAlbum = {
 
 const FOV = 39;
 const TRACKING = 0.18;
-const COVER_SIDE = 2.2;
-const COVER_THICKNESS = 0.15;
+const ARCHIVE_COVER_SIDE = 2.65;
 const MAX_TURN = THREE.MathUtils.degToRad(76);
+const ARCHIVE_SHELF_SURFACES = new Set([
+  'Frosted_Polymer',
+  'Ivory_Edges',
+  'Optical_Diffuser',
+  'Index_Inlay',
+  'Titanium_Fasteners',
+]);
 
 export function fitShelfProjection(
   y: number,
@@ -24,10 +33,11 @@ export function fitShelfProjection(
   scale: number,
   cameraDistance: number,
   viewportHeight: number,
+  size: { x: number; y: number; z: number },
 ) {
-  const halfSide = (COVER_SIDE * scale) / 2;
+  const halfSide = (size.y * scale) / 2;
   const edgeDepth =
-    halfSide * Math.abs(Math.sin(turn)) + (COVER_THICKNESS * scale * Math.abs(Math.cos(turn))) / 2;
+    (scale / 2) * (size.x * Math.abs(Math.sin(turn)) + size.z * Math.abs(Math.cos(turn)));
   const halfHeight = viewportHeight / 2 - Math.min(20, viewportHeight * 0.04);
   // 以最靠近相机的盒角计算上下留白，包括转面中的中间帧。
   const safeZ = Math.min(z, cameraDistance * (1 - halfSide / halfHeight) - edgeDepth);
@@ -119,9 +129,39 @@ function imageColor(image: CanvasImageSource, key: string) {
   }
 }
 
-export function createShelfScene(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortSignal) {
+  const { scene: model } = await new GLTFLoader().loadAsync(
+    assetUrl('assets/archive-cassette.glb'),
+  );
   const scene = new THREE.Scene();
+  const bounds = new THREE.Box3().setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const modelSize = bounds.getSize(new THREE.Vector3());
+  const coverDepth = 0.34 - center.z;
+  const size = { x: modelSize.x, y: modelSize.y, z: Math.max(modelSize.z, coverDepth * 2) };
+  const renderer = (() => {
+    try {
+      signal.throwIfAborted();
+      if (bounds.isEmpty()) throw new Error('音乐库专辑模型为空');
+      return new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    } catch (error) {
+      disposeThreeTree(model);
+      throw error;
+    }
+  })();
+  try {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.transmissionResolutionScale = 0.5;
+    createArchiveLighting(renderer, scene, 'refined');
+  } catch (error) {
+    disposeThreeTree(model);
+    disposeThreeTree(scene);
+    renderer.dispose();
+    throw error;
+  }
+  model.position.sub(center);
+  const coverGeometry = new THREE.PlaneGeometry(ARCHIVE_COVER_SIDE, ARCHIVE_COVER_SIDE);
+  const spineGeometry = new THREE.PlaneGeometry(modelSize.z * 0.38, modelSize.y * 0.76);
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 4000);
   const loader = new THREE.TextureLoader();
   const ray = new THREE.Raycaster();
@@ -132,26 +172,37 @@ export function createShelfScene(canvas: HTMLCanvasElement) {
 
   function addSlot(album: ShelfAlbum) {
     const color = shelfColor(album.key);
-    const spine = [0, 1].map(
-      () =>
-        new THREE.MeshBasicMaterial({
-          map: labelTexture(album.title + ' · ' + album.group, color, anisotropy),
-        }),
-    );
-    const cap = [0, 1].map(() => new THREE.MeshBasicMaterial({ color }));
-    const face = new THREE.MeshBasicMaterial({ color });
-    const back = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color).multiplyScalar(0.78),
+    const mesh = new THREE.Group();
+    const body = model.clone(true);
+    const details: THREE.Mesh[] = [];
+    body.traverse((node) => {
+      if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+      if (!ARCHIVE_SHELF_SURFACES.has(node.material.name.replace(/\.\d+$/, ''))) {
+        node.visible = false;
+        details.push(node);
+      }
     });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(COVER_SIDE, COVER_SIDE, COVER_THICKNESS), [
-      ...spine,
-      ...cap,
-      face,
-      back,
-    ]);
+    mesh.add(body);
+    const face = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    const cover = new THREE.Mesh(coverGeometry, face);
+    // 和音乐库一致，封面独立贴在外壳正面。
+    cover.position.set(-center.x, 1.85 - center.y, coverDepth);
+    mesh.add(cover);
+
+    const spine = [-1, 1].map((side) => {
+      const material = new THREE.MeshBasicMaterial({
+        map: labelTexture(album.title + ' · ' + album.group, color, anisotropy),
+        toneMapped: false,
+      });
+      const plate = new THREE.Mesh(spineGeometry, material);
+      plate.position.x = side * (modelSize.x / 2 + 0.002);
+      plate.rotation.y = (side * Math.PI) / 2;
+      mesh.add(plate);
+      return material;
+    });
     mesh.userData.album = album.key;
     scene.add(mesh);
-    return { mesh, spine, cap, face, back, source: '', ready: false };
+    return { mesh, spine, face, details, source: '', ready: false, opened: false };
   }
 
   function setAlbums(albums: readonly ShelfAlbum[], redraw: () => void) {
@@ -182,8 +233,6 @@ export function createShelfScene(canvas: HTMLCanvasElement) {
           material.map = labelTexture(album.title + ' · ' + album.group, color, anisotropy);
           material.needsUpdate = true;
         });
-        slot.cap.forEach((material) => material.color.set(color));
-        slot.back.color.set(color).multiplyScalar(0.78);
         redraw();
       };
       const useFallback = () => {
@@ -218,22 +267,29 @@ export function createShelfScene(canvas: HTMLCanvasElement) {
       const rect = element.getBoundingClientRect();
       const offsetX = rect.left - bounds.left + rect.width / 2 - bounds.width / 2;
       const y = bounds.top + bounds.height / 2 - rect.top - rect.height / 2;
-      const size = rect.height * 0.96;
+      // 原档案外壳比方形唱片宽，窄视口要同时容纳左右边缘。
+      const height = Math.min(rect.height * 0.96, (bounds.width * 0.88 * size.y) / size.x);
       const opened = key === open;
+      if (slot.opened !== opened) {
+        slot.opened = opened;
+        // 和音乐库档案墙一样，仅在抽出时绘制内部光学和细小文字。
+        for (const detail of slot.details) detail.visible = opened;
+      }
       const turn = opened ? 0 : -Math.tanh((offsetX / Math.max(rect.width, 1)) * 1.3) * MAX_TURN;
       // 限制转面和抽出后的透视放大，给大封套的上下边缘留出空间。
       const lift = THREE.MathUtils.clamp(
-        1 - (Math.abs(y) + size / 2 + 8) / (bounds.height / 2),
+        1 - (Math.abs(y) + height / 2 + 8) / (bounds.height / 2),
         0,
         0.1,
       );
+      const scale = height / size.y;
       const z =
         opened && !reduced
           ? camera.position.z * lift
-          : -(size / 2) * Math.abs(Math.sin(turn)) - Math.min(60, Math.abs(offsetX) * 0.07);
+          : -(size.x * scale * Math.abs(Math.sin(turn))) / 2 -
+            Math.min(60, Math.abs(offsetX) * 0.07);
       const x = opened ? 0 : offsetX;
-      const scale = size / COVER_SIDE;
-      const target = fitShelfProjection(y, z, turn, scale, camera.position.z, bounds.height);
+      const target = fitShelfProjection(y, z, turn, scale, camera.position.z, bounds.height, size);
       const mesh = slot.mesh;
       const distance = Math.max(
         Math.abs(mesh.position.x - x),
@@ -251,6 +307,7 @@ export function createShelfScene(canvas: HTMLCanvasElement) {
         nextScale,
         camera.position.z,
         bounds.height,
+        size,
       );
       mesh.position.set(THREE.MathUtils.lerp(mesh.position.x, x, blend), next.y, next.z);
       mesh.scale.setScalar(nextScale);
@@ -270,15 +327,25 @@ export function createShelfScene(canvas: HTMLCanvasElement) {
       1 - ((clientY - bounds.top) / bounds.height) * 2,
     );
     ray.setFromCamera(pointer, camera);
-    return ray
-      .intersectObjects(
-        [...slots.values()].filter(({ mesh }) => mesh.visible).map(({ mesh }) => mesh),
-      )
-      .at(0)?.object.userData.album as string | undefined;
+    const hits = ray.intersectObjects(
+      [...slots.values()].filter(({ mesh }) => mesh.visible).map(({ mesh }) => mesh),
+      true,
+    );
+    let object: THREE.Object3D | null | undefined = hits.find(
+      ({ object }) => object.visible,
+    )?.object;
+    while (object && typeof object.userData.album !== 'string') object = object.parent;
+    return object?.userData.album as string | undefined;
   }
 
   function dispose() {
     disposed = true;
+    if (slots.size) model.clear();
+    else {
+      disposeThreeTree(model);
+      coverGeometry.dispose();
+      spineGeometry.dispose();
+    }
     disposeThreeTree(scene);
     renderer.dispose();
   }
@@ -286,4 +353,4 @@ export function createShelfScene(canvas: HTMLCanvasElement) {
   return { setAlbums, resize, draw, pick, dispose };
 }
 
-export type ShelfScene = ReturnType<typeof createShelfScene>;
+export type ShelfScene = Awaited<ReturnType<typeof createShelfScene>>;

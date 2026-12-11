@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useReducedMotion } from '../../shared/react/hooks.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
 import type { ShelfAlbum, ShelfScene } from './recommend-shelf-scene';
@@ -25,6 +33,8 @@ export function RecommendShelf({
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ShelfScene | null>(null);
   const currentAlbums = useRef(albums);
+  const previousOrder = useRef<string[]>([]);
+  const centerKey = useRef<string | undefined>(undefined);
   const currentView = useRef({ open, reduced });
   const draw = useRef<() => void>(() => {});
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
@@ -36,18 +46,22 @@ export function RecommendShelf({
   currentAlbums.current = albums;
   currentView.current = { open, reduced };
 
-  function go(index: number, behavior: ScrollBehavior = reduced ? 'instant' : 'smooth') {
-    const element = rail.current;
-    const button = cards.current[index];
-    if (!element || !button) return;
-    const rect = button.getBoundingClientRect();
-    const bounds = element.getBoundingClientRect();
-    element.scrollTo?.({
-      left: element.scrollLeft + rect.left + rect.width / 2 - bounds.left - bounds.width / 2,
-      behavior,
-    });
-    setCenter(index);
-  }
+  const go = useCallback(
+    (index: number, behavior: ScrollBehavior = reduced ? 'instant' : 'smooth') => {
+      const element = rail.current;
+      const button = cards.current[index];
+      if (!element || !button) return;
+      const rect = button.getBoundingClientRect();
+      const bounds = element.getBoundingClientRect();
+      element.scrollTo?.({
+        left: element.scrollLeft + rect.left + rect.width / 2 - bounds.left - bounds.width / 2,
+        behavior,
+      });
+      centerKey.current = button.dataset.discoverAlbum;
+      setCenter(index);
+    },
+    [reduced],
+  );
 
   function onScroll() {
     const bounds = rail.current?.getBoundingClientRect();
@@ -62,6 +76,7 @@ export function RecommendShelf({
       nearest = distance;
       next = index;
     });
+    centerKey.current = cards.current[next]?.dataset.discoverAlbum;
     setCenter(next);
     draw.current();
   }
@@ -82,9 +97,18 @@ export function RecommendShelf({
     go(next);
   }
 
-  useEffect(() => {
-    if (active) go(albums.length > 4 ? 2 : 0, 'instant');
-  }, [active, albums.length]);
+  const order = albums.map(({ key }) => key).join(' ');
+  useLayoutEffect(() => {
+    if (!active) return;
+    const keys = order.split(' ');
+    const previous = previousOrder.current;
+    const key = centerKey.current;
+    const index = key ? keys.indexOf(key) : -1;
+    previousOrder.current = keys;
+    if (drag.current?.moved) return;
+    if (index === -1) go(keys.length > 4 ? 2 : 0, 'instant');
+    else if (key && previous.indexOf(key) !== index) go(index, 'instant');
+  }, [active, go, order]);
 
   useEffect(() => {
     const element = rail.current;
@@ -102,7 +126,7 @@ export function RecommendShelf({
     };
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [active, albums.length, center, reduced]);
+  }, [active, albums.length, center, go]);
 
   useEffect(() => {
     if (!active || !open) return;
@@ -127,7 +151,7 @@ export function RecommendShelf({
       typeof ResizeObserver === 'undefined'
     )
       return;
-    let cancelled = false;
+    const controller = new AbortController();
     let frame = 0;
     const stopRendering = () => setRendered(false);
     const redraw = () => {
@@ -151,9 +175,12 @@ export function RecommendShelf({
     surface.addEventListener('webglcontextlost', stopRendering);
     draw.current = redraw;
     void import('./recommend-shelf-scene')
-      .then(({ createShelfScene }) => {
-        if (cancelled) return;
-        const instance = createShelfScene(surface);
+      .then(({ createShelfScene }) => createShelfScene(surface, controller.signal))
+      .then((instance) => {
+        if (controller.signal.aborted) {
+          instance.dispose();
+          return;
+        }
         scene.current = instance;
         instance.setAlbums(currentAlbums.current, redraw);
         observer.observe(surface);
@@ -161,10 +188,10 @@ export function RecommendShelf({
         setRendered(true);
       })
       .catch(() => {
-        if (!cancelled) stopRendering();
+        if (!controller.signal.aborted) stopRendering();
       });
     return () => {
-      cancelled = true;
+      controller.abort();
       observer.disconnect();
       surface.removeEventListener('webglcontextlost', stopRendering);
       window.cancelAnimationFrame(frame);

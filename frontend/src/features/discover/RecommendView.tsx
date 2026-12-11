@@ -109,7 +109,9 @@ export function RecommendView({
 
     async function load() {
       try {
-        const next = await client.load(request.signal);
+        const next = await client.load(request.signal, (partial) => {
+          if (!request.signal.aborted) setFeed(partial);
+        });
         if (!request.signal.aborted) {
           loaded.current = { client, attempt, at: Date.now() };
           setFeed(next);
@@ -180,7 +182,9 @@ export function RecommendView({
     <div className="discover-recommend" data-discover-recommend hidden={!active} inert={!active}>
       <div className="discover-feed-status-box">
         <p className="discover-feed-status" data-discover-status role="status">
-          {loading ? '正在加载推荐…' : loadFailed ? '推荐暂时无法加载。' : status}
+          {loadFailed
+            ? '推荐暂时无法加载。'
+            : status || (loading ? (feed ? '正在更新推荐…' : '正在加载推荐…') : '')}
         </p>
         {loadFailed && (
           <button

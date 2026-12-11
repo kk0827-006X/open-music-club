@@ -35,7 +35,8 @@ describe('发现页推荐', () => {
       await import('../frontend/src/features/discover/recommend-shelf-scene.ts');
     const cameraDistance = 960;
     const height = 680;
-    const scale = 218;
+    const scale = 130;
+    const model = { x: 5.02, y: 3.7, z: 0.7 };
     for (const [y, z, turn] of [
       [68, 0, 0],
       [82, -105, 1.32],
@@ -44,16 +45,20 @@ describe('发现页推荐', () => {
       [-68, 110, 0.62],
       [0, 360, 1.32],
     ]) {
-      const fitted = fitShelfProjection(y, z, turn, scale, cameraDistance, height);
+      const fitted = fitShelfProjection(y, z, turn, scale, cameraDistance, height, model);
       const edgeDepth =
         fitted.z +
-        1.1 * scale * Math.abs(Math.sin(turn)) +
-        0.075 * scale * Math.abs(Math.cos(turn));
+        (model.x * scale * Math.abs(Math.sin(turn))) / 2 +
+        (model.z * scale * Math.abs(Math.cos(turn))) / 2;
       const projectedEdge =
-        ((Math.abs(fitted.y) + 1.1 * scale) * cameraDistance) / (cameraDistance - edgeDepth);
+        ((Math.abs(fitted.y) + (model.y * scale) / 2) * cameraDistance) /
+        (cameraDistance - edgeDepth);
       assert.ok(projectedEdge <= height / 2 - 20 + 1e-7);
     }
-    assert.deepEqual(fitShelfProjection(0, 0, 0, 90, cameraDistance, height), { y: 0, z: 0 });
+    assert.deepEqual(fitShelfProjection(0, 0, 0, 90, cameraDistance, height, model), {
+      y: 0,
+      z: 0,
+    });
   });
 
   it('合辑按来源和曲目 ID 去重，跨来源同 ID 仍可播放或入队', async () => {
@@ -190,12 +195,43 @@ describe('发现页推荐', () => {
     });
   });
 
+  it('等待其余曲风时可打开和入队，插入合辑后保留当前合辑', async () => {
+    const loading = Promise.withResolvers();
+    let publish;
+    const queued = [];
+    const client = {
+      load: (_signal, onProgress) => {
+        publish = onProgress;
+        return loading.promise;
+      },
+    };
+    const selected = track('netease', 31);
+    const jazz = { key: 'jazz', label: '爵士', tracks: [selected] };
+    const pop = { key: 'pop', label: '流行', tracks: [track('netease', 12)] };
+    await withReactHarness(async (h) => {
+      await render(h, { client, enqueue: (item) => queued.push(item) });
+      await h.React.act(async () => publish(feed({ genres: [jazz] })));
+      assert.match(h.require('[data-discover-status]').textContent, /正在更新推荐/);
+      await h.click('[data-discover-album="jazz"]');
+      await h.click('[data-discover-enqueue="netease:31"]');
+      assert.deepEqual(queued, [selected]);
+
+      await h.React.act(async () => publish(feed({ genres: [pop, jazz] })));
+      assert.equal(h.require('[data-centered="true"]').dataset.discoverAlbum, 'jazz');
+      assert.ok(h.require('[data-discover-section="jazz"] [data-discover-song="netease:31"]'));
+      assert.ok(h.require('[data-discover-album="pop"]'));
+
+      await h.React.act(async () => loading.resolve(feed({ genres: [pop, jazz] })));
+      assert.equal(h.require('[data-discover-status]').textContent, '');
+    });
+  });
+
   it('离开面板时取消请求，忽略旧请求晚于新请求送达的结果', async () => {
     const pending = [];
     const client = {
-      load: (signal) =>
+      load: (signal, publish) =>
         new Promise((resolve) => {
-          pending.push({ signal, resolve });
+          pending.push({ signal, publish, resolve });
         }),
     };
     await withReactHarness(async (h) => {
@@ -208,7 +244,11 @@ describe('发现页推荐', () => {
       assert.equal(pending.length, 2);
       pending[1].resolve(feed({ latest: [track('local', 2, { title: '最新结果' })] }));
       await h.flush();
-      pending[0].resolve(feed({ latest: [track('local', 1, { title: '已取消结果' })] }));
+      await h.React.act(async () => {
+        const obsolete = feed({ latest: [track('local', 1, { title: '已取消结果' })] });
+        pending[0].publish(obsolete);
+        pending[0].resolve(obsolete);
+      });
       await h.flush();
       await h.click('[data-discover-album="latest"]');
       assert.ok(h.require('[data-discover-song="local:2"]'));

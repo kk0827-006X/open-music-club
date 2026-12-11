@@ -302,6 +302,16 @@ describe('网易云 API 白名单', () => {
       ['rock', 1008],
       ['jazz', 1011],
       ['folk', 1003],
+      ['hip-hop', 1017],
+      ['electronic', 1015],
+      ['rnb', 1028],
+      ['chinese-style', 10119],
+      ['classical', 1022],
+      ['anime', 1252],
+      ['light-music', 1006],
+      ['country', 1077],
+      ['metal', 1041],
+      ['blues', 1037],
     ]) {
       const response = await memberAgent.get(
         endpoint + '?style=' + style + '&limit=12&tagId=7&cursor=99&sort=9&cookie=ignore',
