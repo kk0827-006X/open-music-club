@@ -12,6 +12,12 @@
   --player-ambient-accent: #efb778;
 
   --paper: #efede7;
+  --discover-glass-shadow: rgb(0 0 0 / 6%);
+  --discover-glass-highlight: rgb(255 255 255 / 22%);
+  --discover-cover-shadow: rgb(0 0 0 / 12%);
+  --footprint-card-glint: #fff3;
+  --footprint-card-glint-soft: #fff2;
+  --footprint-card-edge-glint: #fff9;
   --backdrop: #24231d55;
   --backdrop-user: rgba(24, 25, 22, 0.42);
   --ink: #20211e;
@@ -322,6 +328,12 @@
   --player-ambient-accent: #efb778;
 
   --paper: #141b1f;
+  --discover-glass-shadow: rgb(0 0 0 / 6%);
+  --discover-glass-highlight: rgb(255 255 255 / 22%);
+  --discover-cover-shadow: rgb(0 0 0 / 12%);
+  --footprint-card-glint: #fff3;
+  --footprint-card-glint-soft: #fff2;
+  --footprint-card-edge-glint: #fff9;
   --backdrop: rgba(0, 0, 0, 0.6);
   --backdrop-user: rgba(0, 0, 0, 0.7);
   --ink: #e7e7e0;

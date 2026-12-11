@@ -73,9 +73,12 @@ async function prepare(page, authenticated = true) {
 const view = (page) => page.locator('[data-album-archive]');
 async function expectPage(page, name) {
   await expect(page).toHaveURL(new RegExp(`/${name}$`));
-  await expect(view(page)).toHaveAttribute('data-view', name === 'library' ? 'archive' : name);
+  const parent = name.split('/')[0];
+  await expect(view(page)).toHaveAttribute('data-view', parent === 'library' ? 'archive' : parent);
   await expect(view(page)).toHaveAttribute('data-entry-phase', 'ready', { timeout: 60000 });
-  if (name !== 'library') await expect(page.locator(`[data-${name}-page]`)).toBeVisible();
+  if (parent !== 'library') await expect(page.locator(`[data-${parent}-page]`)).toBeVisible();
+  if (name === 'user/uploads/new')
+    await expect(page.locator('[data-user-upload-form]')).toBeVisible();
   await expect(page.locator('[data-archive-navigation]')).toHaveCSS('opacity', '1');
   await expect(page.locator('[data-archive-navigation]')).not.toHaveAttribute('inert', '');
   await expect(page.locator('[data-nav="library"]')).toBeInViewport();
@@ -92,8 +95,12 @@ test.describe('普通动效下的共享 Dock', () => {
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(
       false,
     );
-    for (const name of ['upload', 'user', 'footprint']) {
-      await page.goto(`/${name}`);
+    for (const [path, name] of [
+      ['upload', 'user/uploads/new'],
+      ['user', 'user'],
+      ['footprint', 'footprint'],
+    ]) {
+      await page.goto(`/${path}`);
       await expectPage(page, name);
       await page.reload();
       await expectPage(page, name);
@@ -107,5 +114,19 @@ test.describe('普通动效下的共享 Dock', () => {
     await expectPage(page, 'user');
     expect(await page.evaluate(() => window.__routingAudios.length)).toBe(1);
     expect(errors).toEqual([]);
+  });
+
+  test('发现页通过共用淡入淡出过渡进入和退出', async ({ page }) => {
+    await prepare(page);
+    await page.goto('/discover');
+    const discover = page.locator('[data-discover-page]');
+    const opacity = () => discover.evaluate((panel) => Number(getComputedStyle(panel).opacity));
+
+    await expect(discover).toHaveCSS('opacity', '1');
+    await page.locator('[data-nav="user"]').click();
+    await expect.poll(opacity, { intervals: [16, 16, 32] }).toBeLessThan(1);
+    await expect(discover).toBeHidden();
+    await page.locator('[data-nav="discover"]').click();
+    await expect(discover).toHaveCSS('opacity', '1');
   });
 });

@@ -371,8 +371,14 @@
 }
 .footprint-page .fp-reflective-light {
   border-radius: inherit;
-  background: linear-gradient(124deg, #fff3, transparent 26%, #fff2 42%, transparent 67%);
-  box-shadow: inset 0 1px 1px #fff9;
+  background: linear-gradient(
+    124deg,
+    var(--footprint-card-glint),
+    transparent 26%,
+    var(--footprint-card-glint-soft) 42%,
+    transparent 67%
+  );
+  box-shadow: inset 0 1px 1px var(--footprint-card-edge-glint);
 }
 @media (prefers-reduced-motion: reduce) {
   .footprint-page .fp-reflective-surface {
