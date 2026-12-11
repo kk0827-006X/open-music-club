@@ -11,6 +11,23 @@ const PLAYBACK_LEVELS = new Set([
   'sky',
 ]);
 const SEARCH_TYPES = new Set(['1', '10', '100']);
+// 发现页使用网易云的曲风标签，查询范围由本站固定。
+const STYLE_TAGS = new Map([
+  ['pop', 1000],
+  ['rock', 1008],
+  ['jazz', 1011],
+  ['folk', 1003],
+  ['hip-hop', 1017],
+  ['electronic', 1015],
+  ['rnb', 1028],
+  ['chinese-style', 10119],
+  ['classical', 1022],
+  ['anime', 1252],
+  ['light-music', 1006],
+  ['country', 1077],
+  ['metal', 1041],
+  ['blues', 1037],
+]);
 
 function readSingleQueryValue(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -40,10 +57,10 @@ function parameterError(res, message) {
 function createNeteaseRouter(neteaseService) {
   const router = express.Router();
 
-  async function callModule(res, moduleName, parameters) {
+  async function callModule(res, moduleName, parameters, mapBody = (body) => body) {
     try {
       const body = await neteaseService.call(moduleName, parameters);
-      return res.status(200).json(body);
+      return res.status(200).json(mapBody(body));
     } catch (error) {
       return res.status(502).json({
         success: false,
@@ -75,6 +92,20 @@ function createNeteaseRouter(neteaseService) {
       type: Number(type),
       ...(limit === undefined ? {} : { limit }),
       ...(offset === undefined ? {} : { offset }),
+    });
+  });
+
+  router.get('/style/songs', (req, res) => {
+    const tagId = STYLE_TAGS.get(readSingleQueryValue(req.query.style));
+    if (tagId === undefined) return parameterError(res, '曲风无效');
+    const limit = parseIntegerParameter(req.query.limit, { minimum: 1, maximum: 20 });
+    if (limit === null) return parameterError(res, '曲目数量无效');
+
+    const size = limit ?? 10;
+    return callModule(res, 'styleSongs', { tagId, size, cursor: 0, sort: 0 }, (body) => {
+      if (body?.code !== 200 || !Array.isArray(body.data?.songs))
+        throw new Error('网易云曲风响应无效');
+      return { code: 200, data: { songs: body.data.songs.slice(0, size) } };
     });
   });
 

@@ -12,6 +12,7 @@ function createAccountClosureRouter({
   factor,
   listeningRooms,
   limiter,
+  cleanupDanmakuMedia,
   logger,
   postOfficeConfig,
 }) {
@@ -67,6 +68,11 @@ function createAccountClosureRouter({
 
     if (postOfficeConfig) {
       flushAttachmentCleanup({ database, config: postOfficeConfig, logger });
+    }
+    try {
+      cleanupDanmakuMedia?.();
+    } catch {
+      logger.warn?.({ event: 'account_closed_danmaku_cleanup_failed', requestId: req.requestId });
     }
     clearSessionCookie(req, res);
     try {

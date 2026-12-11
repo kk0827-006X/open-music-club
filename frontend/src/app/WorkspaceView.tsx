@@ -22,6 +22,7 @@ import { ErrorBoundary } from '../shared/react/ErrorBoundary.tsx';
 import type { PlayerCommands, WorkspaceProps, WorkspaceRefs } from './types.ts';
 import type { useWorkspaceNavigation } from './hooks/use-workspace-navigation.ts';
 import type { useWorkspaceScene } from './hooks/use-workspace-scene.ts';
+import DiscoverWorkspace from './DiscoverWorkspace.tsx';
 
 const UploadMusicForm = lazy(() => import('../features/upload/UploadMusicForm.tsx'));
 const UserPage = lazy(() => import('../features/user/UserPage.tsx'));
@@ -30,6 +31,7 @@ const FootprintPage = lazy(() => import('../features/footprint/FootprintPage.tsx
 const PostOfficePage = lazy(() => import('../features/post-office/PostOfficePage.tsx'));
 const tabs = [
   ['library', '音乐库', 'library'],
+  ['discover', '发现', 'discover'],
   ['search', '搜索', 'search'],
   ['footprint', '音乐足迹', 'route'],
   ['user', '用户', 'user'],
@@ -224,6 +226,16 @@ export function WorkspaceView({
                 changed={() => {
                   void playerCommands.syncLiked();
                 }}
+              />
+            )}
+          </div>
+          <div data-discover-host>
+            {visited.has('discover') && (
+              <DiscoverWorkspace
+                active={page === 'discover'}
+                player={playerCommands}
+                recentPlayed={client.recentPlayed}
+                onNavigateUpload={() => show('userUpload')}
               />
             )}
           </div>

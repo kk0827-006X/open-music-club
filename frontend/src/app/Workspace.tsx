@@ -47,7 +47,8 @@ export default function Workspace(props: WorkspaceProps) {
       enqueue: (track) => playerView.current?.enqueue(track),
       choosePlaylist: (track) => playerView.current?.choosePlaylist(track) ?? Promise.resolve(),
       closeQueue: () => playerView.current?.closeQueue(),
-      replaceAndPlay: (tracks) => playerView.current?.replaceAndPlay(tracks) ?? Promise.resolve(),
+      replaceAndPlay: (tracks, label) =>
+        playerView.current?.replaceAndPlay(tracks, label) ?? Promise.resolve(),
       syncLiked: () => playerView.current?.syncLiked() ?? Promise.resolve(),
     }),
     [playerView],

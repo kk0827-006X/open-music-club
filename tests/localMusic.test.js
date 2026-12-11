@@ -188,6 +188,7 @@ describe('本地社区音乐 API', () => {
       'uploader_id',
       'download_count',
       'created_at',
+      'genre',
     ]);
     assert.deepEqual(logColumns, ['id', 'music_id', 'user_id', 'downloaded_at']);
     assert.equal(

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../../shared/react/ui.tsx';
 import { useDismissOnOutsidePointer } from '../../shared/react/hooks.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
@@ -9,6 +9,8 @@ import { currentLyricIndex, type LyricLine } from '../../player-lyrics.ts';
 import { AmbientAlbumBackground } from '../../shared/react/ambient/AmbientAlbumBackground.tsx';
 import { ExpandedPlayerControls } from './ExpandedPlayerControls.tsx';
 import { PlaybackQualityDialog } from './PlaybackQualityDialog.tsx';
+
+const PlayerDanmaku = lazy(() => import('./danmaku/PlayerDanmaku.tsx'));
 
 // 播放动作交回控制器，菜单的开关和焦点保留在展开播放器内。
 export function ExpandedPlayer({
@@ -261,6 +263,17 @@ export function ExpandedPlayer({
               ))
             )}
           </div>
+          {expanded && activeTrack && (
+            <Suspense fallback={null}>
+              <PlayerDanmaku
+                key={`${activeTrack.source}:${activeTrack.sourceId}`}
+                track={activeTrack}
+                positionMs={Math.max(0, Math.round(state.currentTime * 1000))}
+                durationMs={Math.max(0, Math.round(state.duration * 1000))}
+                paused={state.paused}
+              />
+            </Suspense>
+          )}
         </section>
       </div>
       <PlaybackQualityDialog

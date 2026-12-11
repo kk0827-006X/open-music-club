@@ -6,6 +6,7 @@ const VENDOR_PACKAGE = '@neteasecloudmusicapienhanced/api';
 
 const DEFAULT_MODULES = Object.freeze({
   search: require(`${VENDOR_PACKAGE}/module/cloudsearch`),
+  styleSongs: require(`${VENDOR_PACKAGE}/module/style_song`),
   songDetail: require(`${VENDOR_PACKAGE}/module/song_detail`),
   songUrlV1: require(`${VENDOR_PACKAGE}/module/song_url_v1`),
   lyric: require(`${VENDOR_PACKAGE}/module/lyric`),

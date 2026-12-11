@@ -42,7 +42,7 @@ export interface PlayerViewProps {
 
 export interface PlayerViewHandle {
   play(track: SearchItem): Promise<void>;
-  replaceAndPlay(tracks: readonly SearchItem[]): Promise<void>;
+  replaceAndPlay(tracks: readonly SearchItem[], label?: '专辑' | '推荐'): Promise<void>;
   enqueue(track: SearchItem): void;
   choosePlaylist(track: SearchItem): Promise<void>;
   syncLiked(): Promise<void>;

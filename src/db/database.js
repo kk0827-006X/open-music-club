@@ -7,6 +7,8 @@ const { initializeApplicationNotificationSchema } = require('./applicationNotifi
 const { initializeAccessLifecycleSchema } = require('./accessLifecycle');
 const { initializeAvatarStudioSchema } = require('./avatarStudio');
 const { initializeFriendsSchema } = require('./friends');
+const { initializeBlindBoxSchema } = require('./blindBox');
+const { initializeDanmakuSchema } = require('./danmaku');
 const {
   uploadedMusicTable,
   uploadedMusicIndexes,
@@ -202,6 +204,8 @@ function initializeSchema(database) {
   initializeAvatarStudioSchema(database);
   initializeFriendsSchema(database);
   initializePostOfficeSchema(database);
+  initializeBlindBoxSchema(database);
+  initializeDanmakuSchema(database);
 }
 
 module.exports = {

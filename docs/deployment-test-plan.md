@@ -226,6 +226,8 @@ location / {
 
 Express/Helmet 的头只覆盖其响应，**不能保护 Nginx 提供的 HTML**。海外需为静态页面及本地错误配置 CSP、HSTS、nosniff、DENY 和 no-referrer；TLS 仅 1.2/1.3。CSP 草案应保留 `script-src self`，`style-src` 兼容现有动态样式，`img-src` 支持 self/data/blob 及受限网易云域名（上传预览会产生 blob URL），`media-src` 仅 self 与网易云 CDN；不开放任意脚本或 `unsafe-eval`。最终以登录液态玻璃、头像、上传封面、2FA 二维码及播放器实测为准。
 
+弹幕媒体保存在私有的 `storage/danmaku/`，由登录接口按消息 ID 读取。反向代理应沿用现有私有存储隔离，保持同源可加载 `/danmaku-recorder-worklet.js`，并允许本站在 HTTPS 页面请求麦克风。
+
 `add_header` 在子 location 定义新头时可能不继承父级集合；对缓存 location 逐项检查或复用安全头片段。API 如与上游头重复，应明确单一权威或保持相容，不让两条不同 CSP 叠加阻断页面。
 
 ## 7. 音乐流量与性能预期

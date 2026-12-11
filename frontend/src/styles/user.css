@@ -780,11 +780,13 @@
   color: var(--color-text-84);
   font-size: 0.6rem;
 }
+.track-row-actions,
 .user-track-actions {
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
 }
+.track-row-action,
 .user-track-actions .user-icon-button,
 .user-list-detail-actions .user-icon-button {
   display: grid;
@@ -804,10 +806,12 @@
     color 180ms ease,
     transform 240ms ease;
 }
+.track-row-play,
 .user-track-actions .user-play-button,
 .user-list-detail-actions .user-play-button {
   font-size: 1rem;
 }
+.track-row-action svg,
 .user-icon-button svg {
   width: 18px;
   height: 18px;
@@ -816,6 +820,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.track-row-action:hover:not(:disabled),
 .user-track-actions .user-icon-button:hover:not(:disabled),
 .user-list-detail-actions .user-icon-button:hover:not(:disabled) {
   background: transparent;
@@ -829,6 +834,7 @@
 .user-list-detail-actions .user-remove-button:hover:not(:disabled) {
   color: var(--color-danger-01);
 }
+.track-row-action:disabled,
 .user-track-actions .user-icon-button:disabled,
 .user-list-detail-actions .user-icon-button:disabled {
   opacity: 0.35;
@@ -890,9 +896,11 @@
     gap: 6px;
     grid-template-columns: 36px minmax(0, 1fr) auto;
   }
+  .track-row-actions,
   .user-track-actions {
     gap: 3px;
   }
+  .track-row-action,
   .user-track-actions .user-icon-button {
     width: 30px;
     height: 30px;

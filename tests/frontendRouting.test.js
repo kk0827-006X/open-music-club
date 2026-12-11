@@ -38,6 +38,7 @@ it('直接访问受控页面先验证身份，未登录转到保留目标的登�
     '/user/uploads/new',
     '/upload',
     '/footprint',
+    '/discover',
     '/admin/applications',
   ]) {
     await withReactHarness(async (h) => {

@@ -20,6 +20,9 @@ const { createAccessLifecycleService } = require('./services/accessLifecycle.ser
 const { createLocalMusicConfig } = require('./config/localMusic');
 const { createLocalMusicRouter } = require('./routes/localMusic.routes');
 const { createPersonalLibraryRouter } = require('./routes/personalLibrary.routes');
+const { createBlindBoxRouter } = require('./routes/blindBox.routes');
+const { createDanmakuRouter } = require('./routes/danmaku.routes');
+const { createDanmakuService } = require('./services/danmaku.service');
 const { createUserProfileRouter } = require('./routes/userProfile.routes');
 const { createAccountClosureRouter } = require('./routes/accountClosure.routes');
 const { createFootprintRouter } = require('./routes/footprint.routes');
@@ -40,6 +43,7 @@ const {
 
 const LISTENING_ROOMS_PATH = '/api/listening-rooms';
 const POST_OFFICE_PATH = '/api/post';
+const DANMAKU_PATH = '/api/me/danmaku';
 
 function createApp({
   databasePath,
@@ -111,6 +115,12 @@ function createApp({
   app.locals.mail = mailService;
   app.locals.listeningRooms = createListeningRoomService();
   try {
+    app.locals.danmaku = createDanmakuService({
+      database,
+      storageRoot: localMusicConfig.storageRoot,
+      logger: securityConfig.logger,
+    });
+    app.locals.danmaku.drainMedia();
     app.locals.accessLifecycle = createAccessLifecycleService({
       database,
       mail: mailService,
@@ -198,7 +208,10 @@ function createApp({
     ...(rateLimiters ? [rateLimiters.footprint] : []),
     createFootprintRouter({ database }),
   );
-  if (rateLimiters) app.put('/api/me/avatar', requireLogin, rateLimiters.upload);
+  if (rateLimiters) {
+    app.put('/api/me/avatar', requireLogin, rateLimiters.upload);
+    app.post('/api/me/blind-box/draw', requireLogin, rateLimiters.netease);
+  }
   app.use(
     '/api/avatar-studio',
     requireLogin,
@@ -232,6 +245,16 @@ function createApp({
     }),
   );
   app.use(
+    DANMAKU_PATH,
+    requireLogin,
+    ...(rateLimiters ? [rateLimiters.danmaku] : []),
+    createDanmakuRouter({
+      service: app.locals.danmaku,
+      uploadLimiter: rateLimiters?.upload,
+      downloadLimiter: rateLimiters?.download,
+    }),
+  );
+  app.use(
     '/api/me',
     requireLogin,
     ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
@@ -241,10 +264,12 @@ function createApp({
       listeningRooms: app.locals.listeningRooms,
       postOfficeConfig,
       limiter: rateLimiters?.accountClosure,
+      cleanupDanmakuMedia: app.locals.danmaku.drainMedia,
       logger: securityConfig.logger,
     }),
     createUserProfileRouter(database),
     createPersonalLibraryRouter({ database, neteaseService }),
+    createBlindBoxRouter({ database, neteaseService }),
   );
   if (rateLimiters) {
     app.post('/api/local/music', rateLimiters.upload);
@@ -286,9 +311,13 @@ function createApp({
       error?.type === 'entity.parse.failed' &&
       (listeningRoomsRequest ||
         requestPath === '/api/me/account' ||
-        ['/api/footprint', '/api/me/friends', POST_OFFICE_PATH].some(
-          (prefix) => requestPath === prefix || requestPath.startsWith(`${prefix}/`),
-        ));
+        [
+          '/api/footprint',
+          '/api/me/friends',
+          POST_OFFICE_PATH,
+          '/api/me/blind-box',
+          DANMAKU_PATH,
+        ].some((prefix) => requestPath === prefix || requestPath.startsWith(`${prefix}/`)));
     const status = payloadTooLarge ? 413 : invalidJson ? 400 : 500;
     securityConfig.logger.error({
       event: 'request_failed',

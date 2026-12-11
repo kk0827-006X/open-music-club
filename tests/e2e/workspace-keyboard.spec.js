@@ -36,7 +36,7 @@ async function prepare(page) {
 }
 
 async function openFavorites(page, mobile = false) {
-  for (let index = 0; index < 3; index++) await press(page, 'ArrowRight');
+  for (let index = 0; index < 4; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'user')).toBeFocused();
   await press(page, 'Enter');
   await expect(page).toHaveURL(/\/user$/);
@@ -75,7 +75,22 @@ test('从顶部导航进入档案墙，回车开专辑，逐层退出后给喜�
   await expect(nav(page, 'library')).toBeFocused();
 
   await press(page, 'ArrowRight');
+  await expect(nav(page, 'discover')).toBeFocused();
+  await press(page, 'Enter');
+  await expect(page).toHaveURL(/\/discover$/);
+  const recommend = page.getByRole('tab', { name: '推荐', exact: true });
+  const blindBox = page.getByRole('tab', { name: '音乐盲盒', exact: true });
+  await expect(recommend).toBeVisible();
+  await expect(nav(page, 'discover')).toBeFocused();
+  await press(page, 'ArrowDown');
+  await expect(recommend).toBeFocused();
   await press(page, 'ArrowRight');
+  await expect(blindBox).toBeFocused();
+  await expect(page.locator('[data-blind-box-draw]')).toBeVisible();
+  await press(page, 'Escape');
+  await expect(nav(page, 'library')).toBeFocused();
+
+  for (let index = 0; index < 3; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'footprint')).toBeFocused();
   await press(page, 'Enter');
   await expect(page).toHaveURL(/\/footprint$/);
@@ -151,7 +166,7 @@ test('方向键在设置弹窗内移动，输入框保留光标操作，队列�
   page,
 }) => {
   await prepare(page);
-  for (let index = 0; index < 5; index++) await press(page, 'ArrowRight');
+  for (let index = 0; index < 6; index++) await press(page, 'ArrowRight');
   await expect(nav(page, 'settings')).toBeFocused();
   await press(page, 'Enter');
   const settings = page.locator('[data-settings-dialog]');

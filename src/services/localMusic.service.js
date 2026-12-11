@@ -149,11 +149,13 @@ function createLocalMusicService({ database, config, metadataReader }) {
         '未命名音乐';
       const artist = cleanText(fields.artist) || cleanText(metadata.artist) || '未知艺术家';
       const album = cleanText(fields.album) || cleanText(metadata.album) || null;
+      const genre = cleanText(metadata.genre).slice(0, 60) || null;
 
       const music = createMusic(database, {
         title,
         artist,
         album,
+        genre,
         originalFilename: path.basename(file.originalname),
         storedFilename,
         filePath,

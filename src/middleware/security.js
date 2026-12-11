@@ -129,6 +129,7 @@ function createRateLimiters(config, createStore) {
         'accountClosure',
         'listeningRooms',
         'listeningRoomJoin',
+        'danmaku',
         'postOffice',
         'postOfficeAttachmentUpload',
         'postOfficeAttachmentDownload',
