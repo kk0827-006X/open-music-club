@@ -69,12 +69,14 @@ function TrackList({ tracks, onPlay, onEnqueue }: TrackActions & { tracks: Music
 
 export interface RecommendViewProps extends Partial<MusicActions> {
   active?: boolean;
+  visible?: boolean;
   client?: DiscoverClient;
   playAll?: (tracks: readonly MusicItem[]) => Promise<void>;
 }
 
 export function RecommendView({
   active = true,
+  visible = active,
   client: injectedClient,
   play,
   enqueue,
@@ -89,6 +91,7 @@ export function RecommendView({
   const [status, setStatus] = useState('');
   const [openKey, setOpenKey] = useState<string | null>(null);
   const panelId = useId();
+  const feedClient = useRef(client);
   const loaded = useRef<{ client: DiscoverClient; attempt: number; at: number } | null>(null);
 
   useEffect(() => {
@@ -103,7 +106,10 @@ export function RecommendView({
     const request = new AbortController();
     setLoading(true);
     setLoadFailed(false);
-    setFeed(null);
+    if (feedClient.current !== client) {
+      feedClient.current = client;
+      setFeed(null);
+    }
     setBatch(0);
     setStatus('');
 
@@ -179,7 +185,7 @@ export function RecommendView({
   };
 
   return (
-    <div className="discover-recommend" data-discover-recommend hidden={!active} inert={!active}>
+    <div className="discover-recommend" data-discover-recommend hidden={!visible} inert={!active}>
       <div className="discover-feed-status-box">
         <p className="discover-feed-status" data-discover-status role="status">
           {loadFailed
@@ -199,6 +205,7 @@ export function RecommendView({
       {feed && (
         <RecommendShelf
           active={active}
+          visible={visible}
           albums={albums.map(({ key, title, tracks }) => ({
             key,
             title,

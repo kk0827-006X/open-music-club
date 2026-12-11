@@ -133,6 +133,10 @@ test('工作区和上传子路由支持直达、刷新、前进后退；切页�
   const recommend = page.getByRole('tab', { name: '推荐', exact: true });
   const blindBox = page.getByRole('tab', { name: '音乐盲盒', exact: true });
   await expect(recommend).toHaveAttribute('aria-selected', 'true');
+  await page
+    .locator('[data-discover-album="latest"]')
+    .getByText('最近上传', { exact: true })
+    .click();
   await expect(page.getByRole('heading', { name: '最近上传' })).toBeVisible();
   await blindBox.click();
   const draw = page.getByRole('button', { name: '抽取', exact: true });
@@ -170,6 +174,87 @@ test('工作区和上传子路由支持直达、刷新、前进后退；切页�
   expect(missingApi.status()).toBe(404);
   expect(missingApi.headers()['content-type']).toContain('application/json');
   expect(errors).toEqual([]);
+});
+
+test('发现页复用全站过渡，淡出时保留唱片架且立即停止交互', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await prepare(page);
+  await page.goto('/discover');
+  const discover = page.locator('[data-discover-page]');
+  const shelf = page.locator('[data-discover-recommend]');
+  await expect(page.locator('[data-discover-album="latest"]')).toBeVisible();
+  await expect(discover).toHaveCSS('opacity', '1');
+
+  const leaving = await page.evaluate(async () => {
+    const panel = document.querySelector('[data-discover-page]');
+    const content = document.querySelector('[data-discover-recommend]');
+    document.querySelector('[data-nav="user"]').click();
+    const deadline = performance.now() + 400;
+    return new Promise((resolve) => {
+      const capture = () => {
+        if (!panel.inert && performance.now() < deadline) return requestAnimationFrame(capture);
+        resolve({ hidden: panel.hidden, contentHidden: content.hidden, inert: content.inert });
+      };
+      requestAnimationFrame(capture);
+    });
+  });
+  expect(leaving).toEqual({ hidden: false, contentHidden: false, inert: true });
+  await expect(discover).toBeHidden();
+
+  await page.locator('[data-nav="discover"]').click();
+  await expect(discover).not.toHaveAttribute('inert', '');
+  await expect(discover).toHaveCSS('opacity', '1');
+  await expect(shelf).toBeVisible();
+});
+
+test('短时返回发现页复用三维场景，隐藏时停绘，超时后释放', async ({ page }) => {
+  await page.clock.install();
+  await prepare(page);
+  await page.route('**/assets/recommend-shelf-scene-*.js*', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+        const counters = window.__shelfCounters = { creates: 0, draws: 0, disposes: 0 };
+        export async function createShelfScene() {
+          counters.creates++;
+          return {
+            setAlbums() {},
+            resize() {},
+            draw() { counters.draws++; return false; },
+            pick() {},
+            dispose() { counters.disposes++; },
+          };
+        }
+      `,
+    }),
+  );
+  await page.goto('/discover');
+  const discover = page.locator('[data-discover-page]');
+  const renderer = page.locator('[data-discover-render]');
+  await expect(renderer).toHaveAttribute('data-discover-render', '3d');
+  const counts = () => page.evaluate(() => ({ ...window.__shelfCounters }));
+
+  await page.locator('[data-nav="user"]').click();
+  await expect(discover).toHaveAttribute('hidden', '');
+  const before = await counts();
+  await page.clock.fastForward(61_000);
+  expect(await counts()).toEqual(before);
+
+  await page.locator('[data-nav="discover"]').click();
+  await expect(discover).toBeVisible();
+  await expect(renderer).toHaveAttribute('data-discover-render', '3d');
+  await expect.poll(async () => (await counts()).draws).toBeGreaterThan(before.draws);
+  expect((await counts()).creates).toBe(1);
+  expect((await counts()).disposes).toBe(0);
+
+  await page.locator('[data-nav="user"]').click();
+  await expect(discover).toHaveAttribute('hidden', '');
+  await page.clock.fastForward(180_100);
+  expect((await counts()).disposes).toBe(1);
+  await expect(renderer).toHaveAttribute('data-discover-render', 'flat');
+  await page.locator('[data-nav="discover"]').click();
+  await expect(renderer).toHaveAttribute('data-discover-render', '3d');
+  expect((await counts()).creates).toBe(2);
 });
 
 test('登录后回到原页面，退出后刷新不放行；外站返回参数及未知地址安全处理', async ({ page }) => {

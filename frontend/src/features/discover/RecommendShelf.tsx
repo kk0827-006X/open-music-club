@@ -11,8 +11,11 @@ import { useReducedMotion } from '../../shared/react/hooks.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
 import type { ShelfAlbum, ShelfScene } from './recommend-shelf-scene';
 
+const SCENE_RETENTION_MS = 3 * 60_000;
+
 export function RecommendShelf({
   active,
+  visible,
   albums,
   open,
   onOpen,
@@ -21,6 +24,7 @@ export function RecommendShelf({
   children,
 }: {
   active: boolean;
+  visible: boolean;
   albums: readonly ShelfAlbum[];
   open: string | null;
   onOpen(key: string): void;
@@ -37,6 +41,10 @@ export function RecommendShelf({
   const centerKey = useRef<string | undefined>(undefined);
   const currentView = useRef({ open, reduced });
   const draw = useRef<() => void>(() => {});
+  const syncVisibility = useRef<() => void>(() => {});
+  const isVisible = useRef(visible);
+  const [retained, setRetained] = useState(visible);
+  const keepScene = visible || retained;
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
   const drag = useRef<{ id: number; start: number; scroll: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -45,6 +53,7 @@ export function RecommendShelf({
   const [center, setCenter] = useState(Math.min(2, albums.length - 1));
   currentAlbums.current = albums;
   currentView.current = { open, reduced };
+  isVisible.current = visible;
 
   const go = useCallback(
     (index: number, behavior: ScrollBehavior = reduced ? 'instant' : 'smooth') => {
@@ -141,10 +150,28 @@ export function RecommendShelf({
   }, [active, albums, onClose, open]);
 
   useEffect(() => {
+    if (visible) {
+      setRetained(true);
+      return;
+    }
+    if (!retained) return;
+    if (!rendered) {
+      setRetained(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setRetained(false), SCENE_RETENTION_MS);
+    return () => window.clearTimeout(timer);
+  }, [rendered, retained, visible]);
+
+  useLayoutEffect(() => {
+    syncVisibility.current();
+  }, [visible]);
+
+  useEffect(() => {
     const surface = canvas.current;
     const scroller = rail.current;
     if (
-      !active ||
+      !keepScene ||
       !surface ||
       !scroller ||
       typeof WebGL2RenderingContext === 'undefined' ||
@@ -153,27 +180,62 @@ export function RecommendShelf({
       return;
     const controller = new AbortController();
     let frame = 0;
-    const stopRendering = () => setRendered(false);
+    let width = 0;
+    let height = 0;
+    let renderedFrame = false;
+    let contextLost = false;
+    const canRender = () => isVisible.current && !document.hidden && !contextLost;
+    const stop = () => {
+      window.cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const renderFrame = () => {
+      const instance = scene.current;
+      if (!instance || !canRender()) return;
+      const bounds = surface.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      if (width !== bounds.width || height !== bounds.height) {
+        width = bounds.width;
+        height = bounds.height;
+        instance.resize(width, height);
+      }
+      const boxes = [...scroller.querySelectorAll<HTMLElement>('[data-shelf-cover]')];
+      const view = currentView.current;
+      const moving = instance.draw(boxes, bounds, view.open, view.reduced);
+      if (!renderedFrame) {
+        renderedFrame = true;
+        setRendered(true);
+      }
+      if (moving) redraw();
+    };
     const redraw = () => {
-      if (!scene.current || frame) return;
+      if (!scene.current || !canRender() || frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        const boxes = [...scroller.querySelectorAll<HTMLElement>('[data-shelf-cover]')];
-        const view = currentView.current;
-        if (scene.current?.draw(boxes, surface.getBoundingClientRect(), view.open, view.reduced))
-          redraw();
+        renderFrame();
       });
     };
-    const resize = () => {
-      const { width, height } = surface.getBoundingClientRect();
-      if (width && height) {
-        scene.current?.resize(width, height);
-        redraw();
-      }
+    const onVisibility = () => {
+      stop();
+      if (canRender()) renderFrame();
     };
-    const observer = new ResizeObserver(resize);
-    surface.addEventListener('webglcontextlost', stopRendering);
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      renderedFrame = false;
+      stop();
+      setRendered(false);
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      redraw();
+    };
+    const observer = new ResizeObserver(redraw);
+    surface.addEventListener('webglcontextlost', onContextLost);
+    surface.addEventListener('webglcontextrestored', onContextRestored);
+    document.addEventListener('visibilitychange', onVisibility);
     draw.current = redraw;
+    syncVisibility.current = onVisibility;
     void import('./recommend-shelf-scene')
       .then(({ createShelfScene }) => createShelfScene(surface, controller.signal))
       .then((instance) => {
@@ -184,23 +246,26 @@ export function RecommendShelf({
         scene.current = instance;
         instance.setAlbums(currentAlbums.current, redraw);
         observer.observe(surface);
-        resize();
-        setRendered(true);
+        redraw();
       })
       .catch(() => {
-        if (!controller.signal.aborted) stopRendering();
+        if (!controller.signal.aborted) setRendered(false);
       });
+
     return () => {
       controller.abort();
       observer.disconnect();
-      surface.removeEventListener('webglcontextlost', stopRendering);
-      window.cancelAnimationFrame(frame);
+      surface.removeEventListener('webglcontextlost', onContextLost);
+      surface.removeEventListener('webglcontextrestored', onContextRestored);
+      document.removeEventListener('visibilitychange', onVisibility);
+      stop();
       scene.current?.dispose();
       scene.current = null;
       draw.current = () => {};
+      syncVisibility.current = () => {};
       setRendered(false);
     };
-  }, [active]);
+  }, [keepScene]);
 
   useEffect(() => {
     scene.current?.setAlbums(currentAlbums.current, draw.current);

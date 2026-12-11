@@ -24,18 +24,20 @@ const feedback = (error: unknown, fallback: string) =>
 
 export interface BlindBoxPageProps extends Partial<MusicActions> {
   active?: boolean;
+  presentationActive?: boolean;
   client?: BlindBoxClient;
   onNavigateUpload?: () => void;
 }
 
 export function BlindBoxPage({
   active = true,
+  presentationActive = active,
   play,
   enqueue,
   client: injectedClient,
   onNavigateUpload,
 }: BlindBoxPageProps) {
-  const visible = usePageVisibility(active, 260);
+  const visible = usePageVisibility(presentationActive, 260);
   const reduced = useReducedMotion();
   const client = useMemo(() => injectedClient ?? createBlindBoxClient(), [injectedClient]);
   const [count, setCount] = useState(3);
@@ -230,7 +232,7 @@ export function BlindBoxPage({
     <section
       className="blind-box-page"
       data-blind-box-page
-      data-active={active}
+      data-active={presentationActive}
       hidden={!visible}
       inert={!active}
       aria-label="音乐盲盒"

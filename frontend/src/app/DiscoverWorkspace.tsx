@@ -1,7 +1,9 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import type { PersonalTrack } from '../services/music/personal-library.ts';
 import { createDiscoverClient } from '../services/music/discover.ts';
 import { TabButtons } from '../shared/react/TabButtons.tsx';
+import { usePageMotion } from '../shared/react/page-transitions.ts';
 import type { PlayerCommands } from './types.ts';
 
 const BlindBoxPage = lazy(() => import('../features/blind-box/BlindBoxPage.tsx'));
@@ -25,13 +27,19 @@ export default function DiscoverWorkspace({
   onNavigateUpload: () => void;
 }) {
   const id = useId();
+  const pageMotion = usePageMotion(active);
   const [tab, setTab] = useState<Tab>('recommend');
   const [visited, setVisited] = useState(() => new Set<Tab>(['recommend']));
   const client = useMemo(() => createDiscoverClient(undefined, recentPlayed), [recentPlayed]);
   const panelId = (value: Tab) => `${id}-panel-${value}`;
 
   return (
-    <section className="discover-workspace" data-discover-page hidden={!active} aria-label="发现">
+    <motion.section
+      className="discover-workspace"
+      data-discover-page
+      {...pageMotion}
+      aria-label="发现"
+    >
       <TabButtons
         id={id}
         className="discover-mode-tabs"
@@ -65,6 +73,7 @@ export default function DiscoverWorkspace({
               (value === 'recommend' ? (
                 <RecommendView
                   active={active && tab === value}
+                  visible={!pageMotion.hidden && tab === value}
                   client={client}
                   play={player.play}
                   enqueue={player.enqueue}
@@ -73,6 +82,7 @@ export default function DiscoverWorkspace({
               ) : (
                 <BlindBoxPage
                   active={active && tab === value}
+                  presentationActive={tab === value}
                   play={player.play}
                   enqueue={player.enqueue}
                   onNavigateUpload={onNavigateUpload}
@@ -81,6 +91,6 @@ export default function DiscoverWorkspace({
           </Suspense>
         </div>
       ))}
-    </section>
+    </motion.section>
   );
 }
