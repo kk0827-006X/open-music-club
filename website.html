@@ -191,10 +191,65 @@ dialog{width:94vw;max-width:2400px}
  .viewer{width:min(100%,145svh);margin:auto}
  .details{min-height:min(7vw,12svh);font-size:min(2.6vw,5svh)}
 }
+.switches,.sound,.wave-pause,.source{display:flex;align-items:center;justify-content:center}
+.switches{gap:18px}
+.sound,.wave-pause,.source{min-height:44px;gap:7px;font-size:13px;white-space:nowrap}
+.sound svg,.wave-pause svg{width:19px;height:19px;stroke-linejoin:round;stroke-linecap:round}
+.sound[aria-pressed=true] .muted,.sound[aria-pressed=false] .audible{display:none}
+.sound[aria-pressed=true] .audible{stroke:var(--orange)}
+.sound:hover,.wave-pause:hover,.source:hover{color:#ad3d0a}
+.studio .sound{margin-left:auto;min-width:39px;color:#eeeae0}
+.studio .sound:hover{color:#ff8541}
+.outro{min-height:max(88svh,580px);background:radial-gradient(ellipse at center,#fffdf6 0%,#f4f1e9 44%,#eeece5 83%)}
+.outro .switches{position:absolute;bottom:3.5%;left:50%;transform:translateX(-50%);gap:28px}
+.outro .switches button{color:#54534b}
+.outro .switches button:hover{color:#ad3d0a}
+.outro h2 span{display:inline-block}
+.outro h2 span:last-child{color:var(--orange)}
+.source{font-weight:600;font-size:15px;gap:9px}
+.source svg:first-child{width:22px;height:22px}
+.source svg:last-child{width:15px;height:15px}
+.source:hover svg:last-child{transform:translate(2px,-2px)}
+.sound:active,.wave-pause:active,.pill:active,.source:active{scale:.97}
+.still *,.still *:before,.still *:after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}
+@media(min-width:701px) and (max-width:800px){
+ .outro{min-height:max(90svh,690px)}
+}
+@media(max-width:700px){
+ h1 span{display:inline-block}
+ .switches{gap:10px}
+ .rail .sound{min-width:34px}
+ .rail .sound span{display:none}
+ .studio .kicker{margin-bottom:9px}
+ .outro{min-height:max(90svh,690px);padding:18svh var(--edge)}
+ .outro .switches{bottom:1.6%}
+ footer{flex-wrap:wrap;gap:4px}
+ footer .brand{font-size:15px}
+ footer .source{font-size:13px;gap:5px}
+ footer .source svg:first-child{width:18px}
+ footer .scroll{font-size:12px;gap:4px}
+}
+@media(max-width:460px){
+ footer .brand{font-size:0;gap:0}
+ footer .brand .logo{width:36px;height:30px}
+}
 @media(prefers-reduced-motion:no-preference){
  @keyframes rise{from{transform:translateY(18px);opacity:.12}to{transform:translateY(0);opacity:1}}
  @keyframes arrive{from{transform:translateY(13px) rotate(2deg) scale(.96)}to{transform:none}}
- .copy{animation:rise .72s cubic-bezier(.16,.8,.28,1) backwards}
+ @keyframes print{from{opacity:0;transform:translateY(.42em) skewY(3deg);clip-path:inset(-15% -12% 95%)}to{opacity:1;transform:none;clip-path:inset(-15% -12% -15%)}}
+ @keyframes indexIn{from{opacity:.2;transform:translateX(-.35em)}to{opacity:1;transform:none}}
+ @keyframes beat{0%{transform:translateY(.5em);opacity:0}68%{transform:translateY(-.035em);opacity:1}100%{transform:none;opacity:1}}
+ .copy .kicker{animation:rise .55s ease-out backwards}
+ h1 span{animation:print .78s cubic-bezier(.16,.8,.24,1) backwards;transform-origin:left bottom}
+ h1 span:nth-child(2){animation-delay:.105s}
+ h1 span:nth-child(3){animation-delay:.21s}
+ .lede,.actions{animation:rise .68s .34s cubic-bezier(.16,.8,.28,1) backwards}
+ .actions{animation-delay:.43s}
+ .details[aria-expanded=true] span{animation:indexIn .5s cubic-bezier(.16,.8,.28,1) backwards}
+ .details[aria-expanded=true]+.note p{animation:rise .5s .08s ease-out backwards}
+ .in-view h2 span{animation:beat .6s calc(var(--i)*.065s) cubic-bezier(.22,.74,.42,1) backwards}
+ .in-view p,.in-view .pill{animation:rise .65s .35s ease-out backwards}
+ .in-view .pill{animation-delay:.46s}
  .stage{animation:arrive 1.05s cubic-bezier(.16,.8,.28,1) backwards}
 }
 @media(prefers-reduced-motion:reduce){
@@ -209,6 +264,7 @@ dialog{width:94vw;max-width:2400px}
 <symbol id="up" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
 <symbol id="zoom" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/></symbol>
 </defs></svg>
 <header>
 <a class="brand" href="#home"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>Open Music Club</a>
@@ -233,7 +289,12 @@ dialog{width:94vw;max-width:2400px}
 <div class="rail">
 <div class="spec">OMC–01 <span>STEREO TAPE RECORDER</span></div>
 <div class="ruler" aria-hidden="true"></div>
+<div class="switches">
+<button class="sound" aria-label="按钮音效" aria-pressed="true" title="关闭按钮音效">
+<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#speaker"/><path class="audible" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="muted" d="m16 9 6 6m0-6-6 6"/></svg><span>音效开</span>
+</button>
 <button class="motion" aria-label="暂停动画"><span class="counter" aria-hidden="true">00:00:00</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z"/></svg></button>
+</div>
 </div>
 </section>
 <section class="tour" aria-label="功能展示">
@@ -259,12 +320,20 @@ dialog{width:94vw;max-width:2400px}
 <section class="outro" id="join">
 <canvas id="wave" aria-hidden="true"></canvas>
 <div class="kicker"><b></b> OPEN MUSIC CLUB</div>
-<h2>来，一起听歌。</h2>
+<h2 aria-label="来，一起听歌。">来，一起听歌。</h2>
 <p>已有账号可直接登录。初次来访，请在主站申请加入，审核通过后即可使用。</p>
 <a class="pill" href="https://webkk.xyz/">进入主站<svg aria-hidden="true"><use href="#up"/></svg></a>
+<div class="switches"><button class="wave-pause"><svg viewBox="0 0 16 16" aria-hidden="true" style="fill:currentColor;stroke:none"><path/></svg><span>暂停动画</span></button></div>
 </section>
 </main>
-<footer><a class="brand" href="#home"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>Open Music Club</a><span class="edition">OMC–01　 /　 MUSIC ARCHIVE</span><a href="#home" class="scroll">回到顶部<svg style="rotate:180deg" aria-hidden="true"><use href="#down"/></svg></a></footer>
+<footer>
+<a class="brand" href="#home" aria-label="Open Music Club"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>Open Music Club</a>
+<a class="source" href="https://github.com/kk0827-006X/open-music-club" target="_blank" rel="noopener noreferrer">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>
+GitHub 源码<svg aria-hidden="true"><use href="#up"/></svg>
+</a>
+<a href="#home" class="scroll">回到顶部<svg style="rotate:180deg" aria-hidden="true"><use href="#down"/></svg></a>
+</footer>
 <dialog aria-label="界面大图">
 <div class="toolbar"><span></span><button class="scale" aria-pressed="false">查看原图</button><button class="close" aria-label="关闭大图">×</button></div>
 <div class="detail-view"><img alt=""></div>
@@ -4700,6 +4769,80 @@ const modal=$('dialog'),wave=$('#wave'),pen=wave.getContext('2d');
 let active=0,paused=reduce.matches,elapsed=0,oldTime=0,frame=0,dirty=true;
 let px=0,py=0,targetX=0,targetY=0,lastTick=-1;
 let forced=null,clearForced=0;
+const outro=$('.outro'),wavePause=$('.wave-pause');
+const phrase=$('.outro h2');
+phrase.replaceChildren(...Array.from(phrase.textContent,(character,i)=>{
+ const piece=document.createElement('span');
+ piece.textContent=character;
+ piece.style.setProperty('--i',i);
+ piece.setAttribute('aria-hidden','true');
+ return piece;
+}));
+for(const part of parts){
+ const label=document.createElement('span');
+ label.append(part.lastChild);
+ part.append(label);
+}
+// 轻触时的两次碰撞分别模拟按键触底和回弹，不访问音频输入设备。
+const soundSwitch=$('.sound');
+const chapterSound=soundSwitch.cloneNode(true);
+chapterSound.querySelector('span').remove();
+$('.studio .kicker').append(chapterSound);
+$('.outro .switches').prepend(soundSwitch.cloneNode(true));
+const soundButtons=$$('.sound');
+const AudioEngine=window.AudioContext||window.webkitAudioContext;
+let audio,clickBuffer,soundOn=Boolean(AudioEngine);
+function syncSound(){
+ for(const b of soundButtons){
+  b.hidden=!AudioEngine;
+  b.setAttribute('aria-pressed',String(soundOn));
+  b.title=soundOn?'关闭按钮音效':'开启按钮音效';
+  const label=b.querySelector('span');
+  if(label)label.textContent=soundOn?'音效开':'音效关';
+ }
+}
+function makeClick(context){
+ const rate=context.sampleRate;
+ const buffer=context.createBuffer(1,Math.ceil(rate*.085),rate);
+ const samples=buffer.getChannelData(0);
+ for(const [offset,level,frequency] of [[0,1,490],[.029,.42,760]]){
+  const start=Math.floor(offset*rate);
+  for(let i=start;i<samples.length;i++){
+   const t=(i-start)/rate;
+   const shell=.062*sin(tau*frequency*t)+.032*sin(tau*frequency*2.71*t);
+   const snap=.10*(Math.random()-.5)*Math.exp(-t*500);
+   samples[i]+=level*(1-Math.exp(-t*5200))*(snap+shell*Math.exp(-t*168));
+  }
+ }
+ return buffer;
+}
+function silentFallback(){
+ soundOn=false;
+ syncSound();
+}
+function clickSound(control){
+ if(!soundOn)return;
+ try{
+  audio??=new AudioEngine();
+  if(audio.state!=='running')audio.resume().catch(silentFallback);
+  clickBuffer??=makeClick(audio);
+  const source=audio.createBufferSource();
+  source.buffer=clickBuffer;
+  source.playbackRate.value=control.matches('.details,.motion,.wave-pause')?.84:1;
+  source.connect(audio.destination);
+  source.start();
+ }catch{silentFallback()}
+}
+syncSound();
+document.addEventListener('click',e=>{
+ const control=e.target.closest('button,a[href]');
+ if(!control||!e.isTrusted)return;
+ if(control.matches('.sound')){
+  soundOn=!soundOn;
+  syncSound();
+ }
+ clickSound(control);
+},true);
 function release(){if(forced!==null){clearTimeout(clearForced);forced=null;request()}}
 window.addEventListener('wheel',release,{passive:true});
 window.addEventListener('touchstart',release,{passive:true});
@@ -4761,11 +4904,18 @@ modal.addEventListener('close',()=>magnify(false));
 $('.close').addEventListener('click',()=>modal.close());
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close()});
 function updateMotion(){
- motion.setAttribute('aria-label',paused?'播放动画':'暂停动画');
- $('.motion path').setAttribute('d',paused?'M3 1 15 8 3 15Z':'M3 2h3.5v12H3zm6.5 0H13v12H9.5z');
+ const label=paused?'播放动画':'暂停动画';
+ document.documentElement.classList.toggle('still',paused);
+ motion.setAttribute('aria-label',label);
+ wavePause.querySelector('span').textContent=label;
+ for(const path of $$('.motion path,.wave-pause path')){
+  path.setAttribute('d',paused?'M3 1 15 8 3 15Z':'M3 2h3.5v12H3zm6.5 0H13v12H9.5z');
+ }
  oldTime=0;request();
 }
-motion.addEventListener('click',()=>{paused=!paused;updateMotion()});
+for(const button of [motion,wavePause]){
+ button.addEventListener('click',()=>{paused=!paused;updateMotion()});
+}
 reduce.addEventListener('change',()=>{paused=reduce.matches;updateMotion()});
 stage.addEventListener('pointermove',e=>{
  if(e.pointerType!=='mouse'||paused)return;
@@ -4783,26 +4933,74 @@ function fit(){
  wave.width=Math.round(wave.clientWidth*d);wave.height=Math.round(wave.clientHeight*d);
  pen.setTransform(d,0,0,d,0,0);request();
 }
-function drawWave(amount){
+// 两路独立的合成波形。窄屏把声道移到上下两侧，留出中间的阅读区域。
+let waveTime=0,waveStamp=0,waveProgress=0,aimX=0,aimY=0,focusX=0,focusY=0;
+function aim(e){
+ if(paused||reduce.matches)return;
+ const r=outro.getBoundingClientRect();
+ aimX=2*(e.clientX-r.left)/r.width-1;
+ aimY=2*(e.clientY-r.top)/r.height-1;
+}
+outro.addEventListener('pointermove',aim);
+outro.addEventListener('pointerdown',aim);
+for(const event of ['pointerleave','pointercancel','pointerup']){
+ outro.addEventListener(event,()=>{aimX=aimY=0});
+}
+function channel(w,h,side,progress){
+ const narrow=w<=800;
+ const length=narrow?w*.90:Math.min(w*.282,w/2-185);
+ const base=narrow?Math.min(h*.12,105)+(side?42:0):h*.50;
+ const range=narrow?Math.min(h*.088,76):Math.min(h*.29,w*.175);
+ const t=waveTime,sign=side?-1:1;
+ const phase=t*(side?1.15:.92)+side*1.9+progress*1.3+focusX*sign*.93;
+ const strength=.85+sin(t*1.5+side*2)*.105-focusX*sign*.12;
+ const bands=narrow?26:44,steps=Math.ceil(length/2.6);
+ pen.save();
+ if(side){pen.translate(w,h);pen.rotate(pi)}
+ pen.translate(0,base);
+ // 中线、刻度和走带指示点。
+ line(pen,0,0,length,0,1,'#7167533b');
+ for(let j=0;j<length-7;j+=8){
+  const d=j%40===0?5:2;
+  line(pen,j,-d,j,d,1,'#66594850');
+ }
+ const signal=(u,f)=>{
+  const env=(1-u**2)*(.86+.14*sin(5*u+phase));
+  const carrier=sin(11*u-phase+f*1.55);
+  const overtone=sin(18*u+phase*.77+f*.8);
+  const bend=focusY*sign*sin(pi*u)*.33;
+  return range*env*(strength*(carrier*.68+overtone*.25+f*.27)+bend);
+ };
+ for(let i=0;i<=bands;i++){
+  const accent=i===bands,f=accent?.04:i*2/(bands-1)-1;
+  pen.beginPath();
+  for(let j=0;j<=steps;j++){
+   const u=j/steps;
+   pen.lineTo(u*length,signal(u,f));
+  }
+  pen.lineWidth=accent?2:1;
+  pen.strokeStyle=accent?'#fc5c15':i%5===0?'#a24b1f7d':'#473f354a';
+  pen.stroke();
+ }
+ const u=(t*.21+.22+side*.34)%1;
+ const x=u*length,y=signal(u,.04);
+ dot(pen,x,y,9,'#fa5c1922');dot(pen,x,y,3.6,'#fa5c19');
+ ring(pen,length,0,3,1.2,'#635746');
+ pen.restore();
+}
+function drawWave(progress){
  const w=wave.clientWidth,h=wave.clientHeight;
  pen.clearRect(0,0,w,h);
  for(let side=0;side<2;side++){
-  pen.save();
-  if(side){pen.translate(w,h);pen.rotate(pi)}
-  const space=w<=700?w*.85:Math.min(w*.277,w/2-180);
-  pen.translate(0,w<=700?h*.12:h*.47);
-  for(let i=0;i<64;i++){
-   pen.strokeStyle=i===20?gold:'rgba(85,75,57,'+(.14+.22*i/64)+')';
-   pen.lineWidth=i===20?2:1;
-   pen.beginPath();
-   for(let j=0;j<=160;j++){
-    const u=j/160,k=(1-u)**1.55;
-    const y=k*(sin(u*9+i*.038+amount*2.8)*.26+cos(11*u+i*.013)*.09+(i-32)*.006);
-    pen.lineTo(u*space,y*h*(w<=700?.37:1.08));
-   }
-   pen.stroke();
+  channel(w,h,side,progress);
+  if(w<=800)continue;
+  const margin=w*.052,x=side?w-margin:margin,y=h*.125;
+  type(pen,side?'CH. R':'CH. L',x,y,11,'#5b5549',side?'right':'left',500,'monospace');
+  const level=12+Math.round(4*sin(waveTime*3+side*2)+3*sin(waveTime*7.8+side));
+  for(let j=0;j<20;j++){
+   const at=side?x-4-j*6:x+j*6;
+   rect(pen,at,y+11,3,10,0,j>=level?'#d8d5c9':j<12?'#494941':'#fa5c19');
   }
-  pen.restore();
  }
 }
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -4835,15 +5033,27 @@ function render(now){
    screen.style.setProperty('--rx',tilt+'deg');
    screen.style.setProperty('--ry',-tilt*.65+'deg');
   }
-  if(t.bottom<=h+2)drawWave(reduce.matches||paused?0:clamp(1-t.bottom/h));
+  outro.classList.toggle('in-view',t.bottom<h*.84);
  }
+ const visible=t.bottom<h&&t.bottom+outro.offsetHeight>0;
+ const playing=visible&&!paused;
+ if(visible&&(dirty||!waveStamp||playing&&now-waveStamp>=32)){
+  if(playing){
+   if(waveStamp)waveTime+=Math.min(.08,(now-waveStamp)/1000);
+   focusX+=(aimX-focusX)*.14;focusY+=(aimY-focusY)*.14;
+  }
+  if(playing)waveProgress=reduce.matches?0:clamp(1-t.bottom/h);
+  drawWave(waveProgress);
+  waveStamp=now;
+ }
+ if(!playing)waveStamp=0;
  dirty=false;
- if(running)frame=requestAnimationFrame(render);
+ if(running||playing)frame=requestAnimationFrame(render);
 }
 window.addEventListener('scroll',request,{passive:true});
 window.addEventListener('resize',fit);
 document.addEventListener('visibilitychange',()=>{
- oldTime=0;
+ oldTime=0;waveStamp=0;
  if(document.hidden){cancelAnimationFrame(frame);frame=0}else request();
 });
 new ResizeObserver(fit).observe(stage);
