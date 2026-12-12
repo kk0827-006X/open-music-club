@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
+import { useReducedMotion } from '../../shared/react/hooks.ts';
 import type { BlindBox, BlindBoxTrack } from '../../services/music/blind-box.ts';
 import { safeCoverUrl } from '../../shared/music.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
@@ -6,6 +7,7 @@ import { IconButton } from '../../shared/react/ui.tsx';
 import { formatStamp, twoDigits } from './display.ts';
 
 interface ResultsProps {
+  ref?: Ref<HTMLElement>;
   box: BlindBox | null;
   revealed: number;
   busy: boolean;
@@ -19,6 +21,7 @@ interface ResultsProps {
 }
 
 export function BlindBoxResults({
+  ref,
   box,
   revealed,
   busy,
@@ -30,10 +33,26 @@ export function BlindBoxResults({
   onEnqueue,
   onEnqueueAll,
 }: ResultsProps) {
+  const rows = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced || !revealed) return;
+    const entry = rows.current?.lastElementChild;
+    const slide = entry?.animate?.(
+      [
+        { opacity: 0, transform: 'translateY(-10px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 330, easing: 'ease-out' },
+    );
+    return () => slide?.cancel();
+  }, [revealed, reduced, box?.id]);
   const playable = box?.tracks.some((track) => track.available !== false);
   return (
     <>
       <section
+        ref={ref}
+        tabIndex={-1}
         className="blind-box-results"
         data-blind-box-result
         hidden={!box}
@@ -47,14 +66,10 @@ export function BlindBoxResults({
                 {box.styleLabel} · {formatStamp(box.createdAt)}
               </span>
             </div>
-            <div className="blind-box-cards">
+            <div className="blind-box-cards" ref={rows}>
               {box.tracks.slice(0, revealed).map((track, index) => (
-                <article
-                  key={track.key}
-                  className="blind-box-card"
-                  data-blind-box-card={track.key}
-                  style={{ '--card-delay': `${index * 60}ms` } as CSSProperties}
-                >
+                <article key={track.key} className="blind-box-card" data-blind-box-card={track.key}>
+                  <b className="blind-box-track-index">{twoDigits(index + 1)}</b>
                   <div className="blind-box-card-cover">
                     <img
                       src={safeCoverUrl(track.coverUrl)}
@@ -62,37 +77,36 @@ export function BlindBoxResults({
                       loading="lazy"
                       onError={replaceBrokenCover}
                     />
-                    <b>{twoDigits(index + 1)}</b>
                   </div>
                   <p className="blind-box-card-style">
                     <i data-style={track.style}>{track.styleLabel}</i>
                     <time>{track.duration}</time>
                   </p>
-                  <h3>{track.title}</h3>
-                  <p className="blind-box-card-artist">
-                    {track.artist}
-                    <span>{track.album}</span>
-                  </p>
-                  {track.available === false && <small>歌曲已下架</small>}
+                  <div className="blind-box-track-copy">
+                    <h3 title={track.title}>{track.title}</h3>
+                    <p className="blind-box-card-artist">
+                      {track.artist}
+                      {track.album && <span> · {track.album}</span>}
+                    </p>
+                    {track.available === false && <small>歌曲已下架</small>}
+                  </div>
                   <div className="blind-box-card-actions">
                     <IconButton
                       icon="play"
                       disabled={!onPlay || track.available === false}
                       data-blind-box-play={track.key}
                       aria-label={`播放 ${track.title}`}
+                      title="播放"
                       onClick={() => onPlay?.(track)}
-                    >
-                      <span>播放</span>
-                    </IconButton>
+                    />
                     <IconButton
                       icon="plus"
                       disabled={!onEnqueue || track.available === false}
                       data-blind-box-enqueue={track.key}
                       aria-label={`将 ${track.title} 加入队列`}
+                      title="加入队列"
                       onClick={() => onEnqueue?.(track)}
-                    >
-                      <span>队列</span>
-                    </IconButton>
+                    />
                   </div>
                 </article>
               ))}

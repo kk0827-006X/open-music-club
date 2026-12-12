@@ -37,6 +37,55 @@ interface PanelProps {
   onPlay?: (entry: RankingEntry) => void;
 }
 
+function EmptyShelf({ ranking = false }: { ranking?: boolean }) {
+  return (
+    <div className="blind-box-empty">
+      <svg
+        width="142"
+        height="104"
+        viewBox="0 0 142 104"
+        fill="none"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M6 86h130M17 91h108" opacity=".45" />
+        {ranking ? (
+          [28, 56, 84].map((x, i) => (
+            <rect
+              key={x}
+              x={x}
+              y={[49, 25, 61][i]}
+              width="23"
+              height={[37, 61, 25][i]}
+              fill={i === 1 ? 'var(--blind-signal)' : 'var(--paper)'}
+            />
+          ))
+        ) : (
+          <>
+            <g transform="rotate(-11 68 55)">
+              <rect x="36" y="21" width="61" height="60" fill="var(--paper)" />
+              <circle cx="66" cy="39" r="29" fill="var(--ink)" />
+              {[15, 19, 23, 26].map((r) => (
+                <circle key={r} cx="66" cy="39" r={r} stroke="var(--paper)" opacity=".25" />
+              ))}
+              <circle cx="66" cy="39" r="10" fill="var(--blind-signal)" />
+            </g>
+            <path d="M28 44h34l5 6h47l-8 36H36z" fill="var(--paper)" strokeWidth="1.5" />
+            <path d="M60 64h21M65 69h11" />
+            <path d="M111 20v17m-8-8h16" stroke="var(--blind-signal)" strokeWidth="3" />
+          </>
+        )}
+      </svg>
+      <strong>{ranking ? '榜单还没有数据。' : '还没有收藏的盲盒。'}</strong>
+      <span>
+        {ranking
+          ? '有了抽取和收藏记录，排行就会出现在这里。'
+          : '抽到喜欢的组合，整箱收藏，下次接着听。'}
+      </span>
+    </div>
+  );
+}
+
 function FavoritesList({
   favorites,
   onOpen,
@@ -45,7 +94,7 @@ function FavoritesList({
   saving,
 }: Pick<PanelProps, 'favorites' | 'onOpen' | 'onUnfavorite' | 'busy' | 'saving'>) {
   if (!favorites.length) {
-    return <p className="blind-box-empty">还没有收藏的盲盒。</p>;
+    return <EmptyShelf />;
   }
   return (
     <ol className="blind-box-favorites">
@@ -101,7 +150,7 @@ function FavoritesList({
 
 function RankingList({ entries, onPlay }: Pick<PanelProps, 'entries' | 'onPlay'>) {
   if (!entries.length) {
-    return <p className="blind-box-empty">榜单还没有数据。</p>;
+    return <EmptyShelf ranking />;
   }
   return (
     <ol className="blind-box-ranking">
@@ -159,6 +208,9 @@ export function BlindBoxPanel({
   const id = useId();
   return (
     <aside className="blind-box-panel" aria-label="盲盒收藏与榜单">
+      <div className="blind-box-panel-label" aria-hidden="true">
+        BOX ARCHIVE <span>{tab === 'favorites' ? '01' : '02'} / 02</span>
+      </div>
       <TabButtons
         id={id}
         className="blind-box-tabs"

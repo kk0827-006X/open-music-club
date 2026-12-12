@@ -417,3 +417,56 @@ describe('音乐盲盒 React 页面', () => {
     });
   });
 });
+
+describe('盲盒唱片抽取机', () => {
+  it('经过第十二个槽位后回到原位，抽取时唱片收回，位置跨圈连续', async () => {
+    const { sleevePose } = await import(frontendModule('graphics/blind-box/selector.ts'));
+    const idle = sleevePose(0, 0, 1, 0);
+    assert.equal(idle.x, 0);
+    assert.ok(idle.disc > sleevePose(0, 0, 1, 1).disc);
+    assert.ok(idle.z > sleevePose(1, 0, 1, 0).z);
+    for (let i = 0; i < 12; i++) {
+      const { size, x, z } = sleevePose(i, 0, 1, 0);
+      if (size > 0) assert.ok(Math.hypot(x, z) < 390, '封套中心应位于转盘内');
+    }
+    for (let i = 0; i < 12; i++) {
+      assert.deepEqual(sleevePose(i, 0, 1, 0), sleevePose(i, 12, 1, 0));
+      const before = sleevePose(i, 11.9999, 1, 0),
+        after = sleevePose(i, 12.0001, 1, 0);
+      if (before.size) assert.ok(Math.abs(before.x - after.x) < 0.1);
+      assert.ok(Object.values(after).every(Number.isFinite));
+    }
+  });
+  it('切换曲数后仅在抽取时发出一次请求，不自动播放或入队', async () => {
+    await withReactHarness(async (h) => {
+      const events = [];
+      await mount(
+        h,
+        client({
+          draw: async (style, count) => {
+            events.push([style, count]);
+            return box();
+          },
+        }),
+        {
+          play: () => events.push('播放'),
+          enqueue: () => events.push('入队'),
+        },
+      );
+      assert.equal(h.require('[data-blind-box-machine]').getAttribute('aria-hidden'), 'true');
+      for (const value of [1, 5]) {
+        await h.click('[data-blind-box-count="' + value + '"]');
+        assert.equal(
+          h.require('[data-blind-box-count="' + value + '"]').getAttribute('aria-pressed'),
+          'true',
+        );
+      }
+      assert.deepEqual(events, []);
+      await h.click('[data-blind-box-draw]');
+      assert.deepEqual(events, [['all', 5]]);
+      await h.click('[data-blind-box-play="local:8"]');
+      await h.click('[data-blind-box-enqueue="local:8"]');
+      assert.deepEqual(events, [['all', 5], '播放', '入队']);
+    });
+  });
+});

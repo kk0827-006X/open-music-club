@@ -60,6 +60,8 @@ export function BlindBoxPage({
   const [rankingError, setRankingError] = useState('');
   const [collectionRevision, setCollectionRevision] = useState(0);
   const operation = useRef(0);
+  const page = useRef<HTMLElement>(null);
+  const results = useRef<HTMLElement>(null);
 
   // 切出后再回来会重查曲库，上传完成后无需手动刷新整页。
   useEffect(() => {
@@ -230,6 +232,7 @@ export function BlindBoxPage({
 
   return (
     <section
+      ref={page}
       className="blind-box-page"
       data-blind-box-page
       data-active={presentationActive}
@@ -239,6 +242,8 @@ export function BlindBoxPage({
     >
       <header className="blind-box-heading">
         <h2>音乐盲盒</h2>
+        <span lang="en">MYSTERY BOX</span>
+        <i aria-hidden="true" />
       </header>
       <BlindBoxStage
         active={active}
@@ -250,10 +255,22 @@ export function BlindBoxPage({
         focusedTrack={focusedTrack}
         hint={hint}
         onCountChange={setCount}
+        onViewTracks={() => {
+          const scroller = page.current;
+          const list = results.current;
+          if (!scroller || !list) return;
+          list.focus({ preventScroll: true });
+          // 仅滚动盲盒内容，避免外层档案墙跟随焦点滚动。
+          scroller.scrollTo({
+            top: list.offsetTop,
+            behavior: reduced ? 'instant' : 'smooth',
+          });
+        }}
         onDraw={() => void draw()}
         onNavigateUpload={emptyLibrary ? onNavigateUpload : undefined}
       />
       <BlindBoxResults
+        ref={results}
         box={box}
         revealed={revealed}
         busy={busy}

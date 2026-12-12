@@ -867,3 +867,9 @@
   --as-source-25: rgba(249, 244, 236, 0.6);
   --as-source-26: rgba(213, 201, 181, 0.7);
 }
+
+/* 唱片抽取机的实体按键在两种环境光下保持同一印色。 */
+.blind-box-page {
+  --blind-signal: #ff671e;
+  --blind-key-ink: #211e18;
+}
