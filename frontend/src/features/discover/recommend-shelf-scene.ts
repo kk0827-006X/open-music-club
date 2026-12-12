@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createArchiveLighting } from '../../rhine/archive-lighting';
+import { createShelfStudio, prepareShelfModel, shelfFootprint, setPrintMap } from './shelf-studio';
 import { assetUrl } from '../../rhine/asset-url';
 import { disposeThreeTree } from '../../rhine/three-resources';
 import { FALLBACK_COVER } from '../../shared/music';
@@ -34,15 +34,20 @@ export function fitShelfProjection(
   cameraDistance: number,
   viewportHeight: number,
   size: { x: number; y: number; z: number },
+  labelLimit = viewportHeight / 2,
 ) {
   const halfSide = (size.y * scale) / 2;
   const edgeDepth =
     (scale / 2) * (size.x * Math.abs(Math.sin(turn)) + size.z * Math.abs(Math.cos(turn)));
   const halfHeight = viewportHeight / 2 - Math.min(20, viewportHeight * 0.04);
-  // 以最靠近相机的盒角计算上下留白，包括转面中的中间帧。
-  const safeZ = Math.min(z, cameraDistance * (1 - halfSide / halfHeight) - edgeDepth);
-  const yLimit = Math.max(0, halfHeight * (1 - (safeZ + edgeDepth) / cameraDistance) - halfSide);
-  return { y: THREE.MathUtils.clamp(y, -yLimit, yLimit), z: safeZ };
+  // 以最靠近相机的盒角计算可用高度，下方还要给接触影和标题留白。
+  const bottom = THREE.MathUtils.clamp(labelLimit, 0, halfHeight);
+  const minRatio = (2 * halfSide) / (halfHeight + bottom);
+  const safeZ = Math.min(z, cameraDistance * (1 - minRatio) - edgeDepth);
+  const ratio = 1 - (safeZ + edgeDepth) / cameraDistance;
+  const minY = halfSide - bottom * ratio;
+  const maxY = halfHeight * ratio - halfSide;
+  return { y: THREE.MathUtils.clamp(y, minY, maxY), z: safeZ };
 }
 
 function labelTexture(title: string, color: string, anisotropy: number) {
@@ -149,10 +154,12 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
       throw error;
     }
   })();
+  let studio: ReturnType<typeof createShelfStudio>;
   try {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.transmissionResolutionScale = 0.5;
-    createArchiveLighting(renderer, scene, 'refined');
+    prepareShelfModel(model);
+    studio = createShelfStudio(renderer, scene);
   } catch (error) {
     disposeThreeTree(model);
     disposeThreeTree(scene);
@@ -162,6 +169,7 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
   model.position.sub(center);
   const coverGeometry = new THREE.PlaneGeometry(ARCHIVE_COVER_SIDE, ARCHIVE_COVER_SIDE);
   const spineGeometry = new THREE.PlaneGeometry(modelSize.z * 0.38, modelSize.y * 0.76);
+  const shadowGeometry = new THREE.PlaneGeometry();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 4000);
   const loader = new THREE.TextureLoader();
   const ray = new THREE.Raycaster();
@@ -182,19 +190,22 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
         details.push(node);
       }
     });
-    mesh.add(body);
-    const face = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    const shadow = shelfFootprint(shadowGeometry, modelSize);
+    mesh.add(body, shadow);
+    const face = new THREE.MeshLambertMaterial({ color, toneMapped: false });
     const cover = new THREE.Mesh(coverGeometry, face);
+    // 单面印刷层从正面投影到磨砂盒体，避免同一张薄片自遮挡。
+    face.shadowSide = THREE.FrontSide;
+    cover.castShadow = true;
     // 和音乐库一致，封面独立贴在外壳正面。
     cover.position.set(-center.x, 1.85 - center.y, coverDepth);
     mesh.add(cover);
 
     const spine = [-1, 1].map((side) => {
-      const material = new THREE.MeshBasicMaterial({
-        map: labelTexture(album.title + ' · ' + album.group, color, anisotropy),
-        toneMapped: false,
-      });
+      const material = new THREE.MeshLambertMaterial({ toneMapped: false });
+      setPrintMap(material, labelTexture(album.title + ' · ' + album.group, color, anisotropy));
       const plate = new THREE.Mesh(spineGeometry, material);
+      plate.receiveShadow = true;
       plate.position.x = side * (modelSize.x / 2 + 0.002);
       plate.rotation.y = (side * Math.PI) / 2;
       mesh.add(plate);
@@ -202,7 +213,7 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
     });
     mesh.userData.album = album.key;
     scene.add(mesh);
-    return { mesh, spine, face, details, source: '', ready: false, opened: false };
+    return { mesh, spine, face, shadow, details, source: '', ready: false, opened: false };
   }
 
   function setAlbums(albums: readonly ShelfAlbum[], redraw: () => void) {
@@ -221,17 +232,12 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
         }
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = anisotropy;
-        slot.face.map?.dispose();
-        slot.face.map = map;
-        slot.face.color.set('#ffffff');
-        slot.face.needsUpdate = true;
+        setPrintMap(slot.face, map);
         const color = useImageColor
           ? imageColor(map.image as CanvasImageSource, key)
           : shelfColor(key);
         slot.spine.forEach((material) => {
-          material.map?.dispose();
-          material.map = labelTexture(album.title + ' · ' + album.group, color, anisotropy);
-          material.needsUpdate = true;
+          setPrintMap(material, labelTexture(album.title + ' · ' + album.group, color, anisotropy));
         });
         redraw();
       };
@@ -247,6 +253,7 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
   function resize(width: number, height: number) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(width, height, false);
+    studio.resize(width, height);
     camera.aspect = width / height;
     camera.position.z = height / 2 / Math.tan(THREE.MathUtils.degToRad(FOV * 0.5));
     camera.updateProjectionMatrix();
@@ -289,7 +296,17 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
           : -(size.x * scale * Math.abs(Math.sin(turn))) / 2 -
             Math.min(60, Math.abs(offsetX) * 0.07);
       const x = opened ? 0 : offsetX;
-      const target = fitShelfProjection(y, z, turn, scale, camera.position.z, bounds.height, size);
+      const labelLimit = rect.bottom - bounds.top - bounds.height / 2 + 9;
+      const target = fitShelfProjection(
+        y,
+        z,
+        turn,
+        scale,
+        camera.position.z,
+        bounds.height,
+        size,
+        labelLimit,
+      );
       const mesh = slot.mesh;
       const distance = Math.max(
         Math.abs(mesh.position.x - x),
@@ -308,10 +325,13 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
         camera.position.z,
         bounds.height,
         size,
+        labelLimit,
       );
       mesh.position.set(THREE.MathUtils.lerp(mesh.position.x, x, blend), next.y, next.z);
       mesh.scale.setScalar(nextScale);
       mesh.rotation.y = nextTurn;
+      const shadow = slot.shadow.material.uniforms.lift;
+      shadow.value = THREE.MathUtils.lerp(shadow.value, opened ? 1 : 0, blend);
       slot.ready = true;
       moving ||= blend !== 1;
     }
@@ -345,7 +365,9 @@ export async function createShelfScene(canvas: HTMLCanvasElement, signal: AbortS
       disposeThreeTree(model);
       coverGeometry.dispose();
       spineGeometry.dispose();
+      shadowGeometry.dispose();
     }
+    studio.dispose();
     disposeThreeTree(scene);
     renderer.dispose();
   }

@@ -59,6 +59,25 @@ describe('发现页推荐', () => {
       y: 0,
       z: 0,
     });
+    // 抽出以及旋转中途的底部投影都不能压住曲风标题。
+    const labelLimit = 211;
+    for (const turn of [0, 0.58, -1.32]) {
+      const pose = fitShelfProjection(
+        15,
+        95,
+        turn,
+        scale,
+        cameraDistance,
+        height,
+        model,
+        labelLimit,
+      );
+      const depth =
+        pose.z + (scale * (model.x * Math.abs(Math.sin(turn)) + model.z * Math.cos(turn))) / 2;
+      const ratio = cameraDistance / (cameraDistance - depth);
+      assert.ok(((model.y * scale) / 2 - pose.y) * ratio <= labelLimit + 1e-7);
+      assert.ok(((model.y * scale) / 2 + pose.y) * ratio <= height / 2 - 20 + 1e-7);
+    }
   });
 
   it('合辑按来源和曲目 ID 去重，跨来源同 ID 仍可播放或入队', async () => {
@@ -278,5 +297,74 @@ describe('发现页推荐', () => {
       await h.click('[data-discover-play-album]');
       assert.equal(h.require('[data-discover-status]').textContent, '这张合辑暂时无法播放。');
     });
+  });
+});
+
+describe('推荐架柔光棚', () => {
+  it('真实合辑模型只有内层薄板投影，包边不透光，磨砂面板保留透射和底部渐暗', async () => {
+    const { readFileSync } = require('node:fs');
+    const { GLTFLoader } =
+      await import('../frontend/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
+    const { prepareShelfModel } = await import('../frontend/src/features/discover/shelf-studio.ts');
+    const { disposeThreeTree } = await import('../frontend/src/rhine/three-resources.ts');
+    const glb = readFileSync('frontend/public/assets/archive-cassette.glb');
+    const { scene } = await new GLTFLoader().parseAsync(
+      glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length),
+      '',
+    );
+    try {
+      prepareShelfModel(scene);
+      const surfaces = new Map();
+      scene.traverse((node) => {
+        if (node.isMesh) surfaces.set(node.material.name.split('.')[0], node);
+      });
+      assert.deepEqual(
+        [...surfaces].filter(([, part]) => part.castShadow).map(([name]) => name),
+        ['Optical_Diffuser'],
+      );
+      assert.equal(surfaces.get('Ivory_Edges').material.transmission, 0);
+      const face = surfaces.get('Frosted_Polymer');
+      assert.equal(face.receiveShadow, true);
+      assert.ok(face.material.transmission > 0 && face.material.transmission < 0.5);
+      const colors = face.geometry.getAttribute('color');
+      const positions = face.geometry.getAttribute('position');
+      let top = 0,
+        bottom = 0;
+      for (let i = 1; i < positions.count; i++) {
+        if (positions.getY(i) > positions.getY(top)) top = i;
+        if (positions.getY(i) < positions.getY(bottom)) bottom = i;
+      }
+      assert.ok(colors.getX(top) > colors.getX(bottom));
+    } finally {
+      disposeThreeTree(scene);
+    }
+  });
+
+  it('接触影不拦截拾取，封面和漫反射共用的纹理在换图和卸载时各释放一次', async () => {
+    const THREE = await import('../frontend/node_modules/three/build/three.module.js');
+    const { shelfFootprint, setPrintMap } =
+      await import('../frontend/src/features/discover/shelf-studio.ts');
+    const { disposeThreeTree } = await import('../frontend/src/rhine/three-resources.ts');
+    const size = new THREE.Vector3(5, 3.7, 0.4);
+    const plane = new THREE.PlaneGeometry();
+    const shadow = shelfFootprint(plane, size);
+    shadow.updateMatrixWorld();
+    assert.equal(shadow.position.y, -size.y / 2);
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 5, 0), new THREE.Vector3(0, -1, 0));
+    assert.deepEqual(ray.intersectObject(shadow), []);
+    const print = new THREE.MeshLambertMaterial();
+    const maps = [new THREE.Texture(), new THREE.Texture()];
+    const released = [];
+    for (const map of maps) {
+      map.addEventListener('dispose', () => released.push(map.uuid));
+      setPrintMap(print, map);
+      assert.equal(print.emissiveMap, print.map);
+    }
+    assert.deepEqual(released, [maps[0].uuid]);
+    disposeThreeTree(new THREE.Group().add(shadow, new THREE.Mesh(plane, print)));
+    assert.deepEqual(
+      released,
+      maps.map((map) => map.uuid),
+    );
   });
 });
