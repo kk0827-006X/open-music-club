@@ -1,5 +1,14 @@
 /* 全站唯一颜色配置表。公开语义 token 优先；color-* 保留原浅色色阶，编号用于兼容旧视觉。
    深夜为蓝灰底、暖白文字与琥珀强调。照片、封面、GLB 原始物理材质不反色。 */
+:root {
+  --discover-panel-shadow: rgb(0 0 0 / 6%);
+  --discover-panel-highlight: rgb(255 255 255 / 22%);
+  --discover-cover-shadow: rgb(0 0 0 / 12%);
+  --footprint-reflection-start: #fff3;
+  --footprint-reflection-middle: #fff2;
+  --footprint-reflection-edge: #fff9;
+}
+
 :root,
 :root[data-theme='light'] {
   color-scheme: light;

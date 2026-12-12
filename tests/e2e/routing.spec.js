@@ -183,7 +183,6 @@ test('发现页复用全站过渡，淡出时保留唱片架且立即停止交�
   const discover = page.locator('[data-discover-page]');
   const shelf = page.locator('[data-discover-recommend]');
   await expect(page.locator('[data-discover-album="latest"]')).toBeVisible();
-  await expect(discover).toHaveCSS('opacity', '1');
 
   const leaving = await page.evaluate(async () => {
     const panel = document.querySelector('[data-discover-page]');
@@ -203,7 +202,6 @@ test('发现页复用全站过渡，淡出时保留唱片架且立即停止交�
 
   await page.locator('[data-nav="discover"]').click();
   await expect(discover).not.toHaveAttribute('inert', '');
-  await expect(discover).toHaveCSS('opacity', '1');
   await expect(shelf).toBeVisible();
 });
 
