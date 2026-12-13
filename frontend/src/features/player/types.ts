@@ -35,5 +35,6 @@ export interface PlayerDisplayActions {
   changeVolume(value: number): void;
   onPlayerQueueToggle(): void;
   onOpenRoom?(): void;
+  onOpenLab(): void;
   onChooseQuality(level: PlaybackQuality): void;
 }

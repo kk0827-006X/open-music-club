@@ -1,5 +1,8 @@
 import {
   forwardRef,
+  lazy,
+  Suspense,
+  useState,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -24,6 +27,8 @@ import { usePlayerLikes } from './hooks/usePlayerLikes.ts';
 import { usePlayerLyrics } from './hooks/usePlayerLyrics.ts';
 import { CompactPlayer } from './CompactPlayer.tsx';
 import { ExpandedPlayer } from './ExpandedPlayer.tsx';
+
+const AudioLab = lazy(() => import('./lab/AudioLab.tsx'));
 
 // 只有上层应用会话创建 Audio；本视图只通过 PlayerController 读取与修改播放状态。
 export interface PlayerViewProps {
@@ -61,6 +66,10 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
     );
     const state = useSyncExternalStore(subscribe, player.get, player.get);
     const activeTrack = state.track;
+    const [labOpen, setLabOpen] = useState(false);
+    useEffect(() => {
+      if (!activeTrack || state.restored) setLabOpen(false);
+    }, [activeTrack, state.restored]);
 
     const stateRef = useRef(state);
     stateRef.current = state;
@@ -90,7 +99,7 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
     const visibility = usePlayerVisibility({
       animationRef,
       onExpandedChangedRef,
-      keepVisible: props.keepPlayerVisible,
+      keepVisible: props.keepPlayerVisible || labOpen,
     });
     const { queueOpen, expanded, playerVisible } = visibility;
     const queueActions = usePlayerQueue({
@@ -197,11 +206,26 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
       changeVolume: queueActions.changeVolume,
       onPlayerQueueToggle: visibility.onPlayerQueueToggle,
       onOpenRoom: props.onOpenRoom,
+      onOpenLab: () => {
+        visibility.closeQueue();
+        setLabOpen(true);
+      },
       onChooseQuality: (level) => void player.setQuality(level),
     };
 
     return (
       <>
+        {labOpen && activeTrack && (
+          <Suspense fallback={null}>
+            <AudioLab
+              player={player}
+              state={state}
+              following={Boolean(display.following)}
+              toggle={actions.togglePlayback}
+              onClosed={() => setLabOpen(false)}
+            />
+          </Suspense>
+        )}
         <QueueAddFlights
           ref={animationRef}
           root={root}

@@ -259,6 +259,11 @@ export function createPlayerController(options: {
     next,
     previous,
     readAudioBands: analysis.read,
+    readMeter: analysis.readMeter,
+    analysisSource() {
+      if (disposed || restored || !track || quality.replacing() || !audio.src) return null;
+      return { src: audio.src, track, duration: audio.duration };
+    },
     resetAudioBands: analysis.reset,
     async toggle() {
       if (disposed || !track || room?.role === 'member' || quality.replacing()) return;

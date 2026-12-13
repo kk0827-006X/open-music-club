@@ -98,8 +98,24 @@ export function CompactPlayer({
           </button>
         </div>
         <b>
-          <i />
-          {sourceLabel}
+          {activeTrack && !state.restored ? (
+            <button
+              type="button"
+              data-audio-lab-open
+              aria-label="打开音频实验室"
+              title="音频实验室"
+              aria-haspopup="dialog"
+              onClick={actions.onOpenLab}
+            >
+              <span aria-hidden="true" className="lab-glyph" />
+              {sourceLabel}
+            </button>
+          ) : (
+            <>
+              <i />
+              {sourceLabel}
+            </>
+          )}
         </b>
         <button
           type="button"

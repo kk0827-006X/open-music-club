@@ -876,3 +876,11 @@
   --blind-signal: #ff671e;
   --blind-key-ink: #211e18;
 }
+
+/* 仪表屏和导出图的读数使用相同的固定深色底。 */
+.audio-lab {
+  --lab-screen: #151918;
+  --lab-text: #fff3ca;
+  --lab-muted: #bebba8;
+  --lab-gold: #ffb956;
+}

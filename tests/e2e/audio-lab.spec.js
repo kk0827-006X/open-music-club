@@ -1,0 +1,122 @@
+const { test, expect } = require('./business-test');
+const { setup } = require('./audio-lab-fixture');
+const fs = require('node:fs');
+
+test('音频实验室共用播放器，生成真实声纹、切换视图、导出并归还焦点', async ({ page }) => {
+  const errors = await setup(page);
+  const trigger = page.locator('[data-global-player] [data-audio-lab-open]');
+  await trigger.click();
+  const lab = page.getByRole('dialog', { name: '音频实验室' });
+  await expect(lab.locator('[data-lab-status]')).toHaveText('实时采样');
+  await lab.getByRole('button', { name: '暂停播放' }).click();
+  await expect(lab.locator('[data-lab-status]')).toHaveText('已暂停');
+  await lab.getByRole('button', { name: '继续播放' }).click();
+  await lab.getByRole('button', { name: '生成声纹档案' }).click();
+  await expect(lab.getByRole('button', { name: '导出 PNG' })).toBeVisible();
+  await expect(lab.getByText('分段 BPM')).toBeVisible();
+  for (const name of ['Mel 频谱', 'MFCC', '对数频谱']) {
+    const button = lab.getByRole('button', { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
+  const download = page.waitForEvent('download');
+  await lab.getByRole('button', { name: '导出 PNG' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/声纹档案.*\.png/);
+  const bytes = fs.readFileSync(await file.path());
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG');
+  expect(bytes.readUInt32BE(16)).toBe(1440);
+  await lab.getByRole('button', { name: '返回实时' }).click();
+  await page.keyboard.press('Escape');
+  await expect(lab).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => window.__migrationAudios.map((audio) => audio.paused))).toEqual([
+    false,
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('窄屏从展开播放器进入，取消请求、读取失败和重试均保留播放', async ({ page }) => {
+  const errors = await setup(page);
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.mouse.move(180, 775);
+  await page.locator('[data-player-open-compact]').click();
+  await page.locator('[data-player-expanded] [data-audio-lab-open]').click();
+  const lab = page.locator('[data-audio-lab]');
+  const generate = lab.getByRole('button', { name: '生成声纹档案' });
+  let requests = 0;
+  let release;
+  const hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/local/music/1/stream', async (r) => {
+    if (r.request().resourceType() !== 'fetch') return r.fallback();
+    requests++;
+    if (requests === 1) await hold;
+    if (requests === 2) return r.fulfill({ status: 403, body: 'private /etc/test' });
+    return r.fallback();
+  });
+  await generate.click();
+  await expect.poll(() => requests).toBe(1);
+  await lab.getByRole('button', { name: '取消分析' }).click();
+  release();
+  await generate.click();
+  await expect(lab.getByRole('alert')).toContainText('无法读取完整音频');
+  await expect(lab).not.toContainText('private');
+  await generate.click();
+  await expect(lab.getByRole('button', { name: '导出 PNG' })).toBeVisible();
+  await lab.getByRole('button', { name: '关闭音频实验室' }).click();
+  await expect(lab).toHaveCount(0);
+  await expect(page.locator('[data-player-close]')).toBeVisible();
+  expect(await page.evaluate(() => window.__migrationAudios.map((audio) => audio.paused))).toEqual([
+    false,
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('自动切歌时取消上一首的分析，迟到的错误不影响新档案', async ({ page }) => {
+  const errors = await setup(
+    page,
+    [1, 3].map((id) => ({
+      source: 'local',
+      sourceId: String(id),
+      trackKey: 'local:' + id,
+      title: '迁移曲目 ' + id,
+      artists: [{ name: '隔离测试歌手' }],
+      album: { name: '隔离专辑' },
+      durationMs: 60000,
+      coverUrl: null,
+      playable: true,
+    })),
+  );
+  await page.locator('[data-global-player] [data-audio-lab-open]').click();
+  const lab = page.locator('[data-audio-lab]');
+  const generate = lab.getByRole('button', { name: '生成声纹档案' });
+  let release;
+  const hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/local/music/1/stream', async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.fallback();
+    await hold;
+    await route.fulfill({ status: 403 });
+  });
+  const pending = page.waitForRequest(
+    (r) => r.resourceType() === 'fetch' && r.url().endsWith('/api/local/music/1/stream'),
+  );
+  try {
+    await generate.click();
+    const first = await pending;
+    await page.evaluate(() => window.__migrationAudios[0].dispatchEvent(new Event('ended')));
+    await expect(lab).toContainText('迁移曲目 3');
+    await expect.poll(() => first.failure()?.errorText).toContain('ABORTED');
+  } finally {
+    release();
+  }
+  await expect(lab.locator('[data-lab-status]')).toHaveText('实时采样');
+  await generate.click();
+  await expect(lab.getByRole('button', { name: '导出 PNG' })).toBeVisible();
+  await expect(lab).toContainText('迁移曲目 3');
+  await expect(lab.getByRole('alert')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

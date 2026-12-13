@@ -107,6 +107,18 @@ export function ExpandedPlayer({
           <strong>OPEN MUSIC CLUB</strong>
           <span>MUSIC ARCHIVE / NOW PLAYING</span>
         </div>
+        {activeTrack && !state.restored && (
+          <button
+            type="button"
+            data-audio-lab-open
+            aria-label="打开音频实验室"
+            aria-haspopup="dialog"
+            onClick={actions.onOpenLab}
+          >
+            <span aria-hidden="true" className="lab-glyph" />
+            音频实验室
+          </button>
+        )}
         <button
           ref={closeButtonRef}
           type="button"

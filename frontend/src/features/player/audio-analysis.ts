@@ -126,6 +126,14 @@ export function createAudioAnalysis(audio: HTMLAudioElement, factory = () => new
       bands.activity = Math.min(1, peak * 3);
       return bands;
     },
+    // 实验室独立读取原始数据，不推进三维档案墙的阻尼和时钟。
+    readMeter(pcm: Float32Array<ArrayBuffer>, bins: Float32Array<ArrayBuffer>) {
+      if (!analyser || context?.state !== 'running') return null;
+      if (audio.paused || audio.ended || audio.seeking || audio.readyState < 3) return 0;
+      analyser.getFloatTimeDomainData(pcm);
+      analyser.getFloatFrequencyData(bins);
+      return context.sampleRate;
+    },
     reset,
     destroy() {
       disposed = true;
