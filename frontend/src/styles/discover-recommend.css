@@ -15,8 +15,8 @@
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
   background: color-mix(in srgb, var(--paper) 72%, transparent);
   box-shadow:
-    0 12px 28px var(--discover-panel-shadow),
-    inset 0 1px var(--discover-panel-highlight);
+    0 12px 28px var(--discover-glass-shadow),
+    inset 0 1px var(--discover-glass-highlight);
   backdrop-filter: blur(18px) saturate(135%);
 }
 

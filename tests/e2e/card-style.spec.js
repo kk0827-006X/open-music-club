@@ -1,53 +1,37 @@
 const { test, expect } = require('./business-test');
-const { PASSWORD } = require('./fixtures');
 const { useIsolatedBusinessServer } = require('./isolated-server');
+const { seedCardStyle } = require('./card-style-fixture');
 
 const port = 4332;
+const origin = `http://127.0.0.1:${port}`;
 useIsolatedBusinessServer(test, port);
 
-test('回忆卡片保留全选记录并支持预览、保存、下载和删除', async ({ page }) => {
-  const client = page.context().request;
-  async function write(url, data) {
-    const csrf = await client.get('/api/security/csrf-token');
-    return client.post(url, {
-      headers: {
-        Origin: `http://127.0.0.1:${port}`,
-        'X-CSRF-Token': (await csrf.json()).csrfToken,
-      },
-      data,
-    });
-  }
-
-  expect((await write('/api/auth/login', PASSWORD)).ok()).toBeTruthy();
-  for (let sourceId = 123; sourceId < 176; sourceId++) {
-    const response = await write('/api/footprint/events', {
-      source: 'local',
-      sourceId: String(sourceId),
-      title: '全选验收歌曲',
-      artist: '隔离歌手',
-      durationMs: 60000,
-    });
-    expect(response.ok()).toBeTruthy();
-  }
-  await page.route('https://*.music.126.net/**', (route) => route.abort());
+test('回忆卡片可从听歌记录生成、保存、下载、分享与删除', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const { client, write } = await seedCardStyle(page, origin);
   await page.goto('/footprint');
   await page.locator('[data-fp-tab="studio"]').click();
-
   const recordsTab = page.getByRole('button', { name: '选择听歌记录', exact: true });
   const cardsTab = page.getByRole('button', { name: '查看回忆卡片', exact: true });
-  const selected = page.locator('[data-fp-pick]:checked');
+  const recordsPage = page.locator('#fp-studio-records');
+  const cardsPage = page.locator('#fp-studio-cards');
+  await expect(recordsTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(cardsPage).toBeHidden();
   const pickToday = page.getByRole('button', { name: '全选今日已听', exact: true });
-  const generate = page.getByRole('button', { name: '生成回忆卡片', exact: true });
   await pickToday.click();
-  await expect(selected).toHaveCount(53);
+  await expect(page.locator('[data-fp-pick]:checked')).toHaveCount(53);
   await cardsTab.click();
-  await expect(page.locator('#fp-studio-cards')).toContainText('还没有生成过卡片');
+  await expect(cardsTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(cardsPage).toBeVisible();
+  await expect(recordsPage).toBeHidden();
+  await expect(cardsPage).toContainText('还没有生成过卡片');
   await recordsTab.click();
-  await expect(selected).toHaveCount(53);
+  await expect(recordsPage.locator('[data-fp-pick]:checked')).toHaveCount(53);
   await page.getByRole('button', { name: '取消今日全选', exact: true }).click();
-  await expect(selected).toHaveCount(0);
-
+  await expect(page.locator('[data-fp-pick]:checked')).toHaveCount(0);
   await pickToday.click();
+  const generate = page.getByRole('button', { name: '生成回忆卡片', exact: true });
   await generate.click();
   const editor = page.locator('[data-fp-card-dialog]');
   await expect(editor).toBeVisible();
@@ -55,35 +39,115 @@ test('回忆卡片保留全选记录并支持预览、保存、下载和删除',
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await expect(generate).toBeFocused();
-
   await generate.click();
-  const title = '全选回忆卡片';
-  await editor.locator('[data-fp-title]').fill(title);
+  await editor.locator('[data-fp-title]').fill('反光回忆卡片');
   await page.getByRole('radio', { name: '月光蓝调' }).check();
   await editor.getByRole('button', { name: '保存回忆卡片' }).click();
+  const savedArtwork = editor.locator('.fp-saved-card-art svg');
+  await expect(savedArtwork).toBeVisible();
+  await expect(editor.locator('input, fieldset')).toHaveCount(0);
   const actions = editor.getByRole('group', { name: '卡片操作' });
   await expect(actions).toBeVisible();
-  await expect(editor.locator('input, fieldset')).toHaveCount(0);
+  await expect(actions.getByRole('button')).toHaveCount(3);
   const stored = await (await client.get('/api/footprint/cards')).json();
+  const id = stored.cards[0].id;
   expect(stored.cards[0].data.trackCount).toBe(53);
   expect(stored.cards[0].data.style).toBe('sky');
-
   await page.keyboard.press('Escape');
-  const card = page.getByRole('button', { name: title, exact: true });
-  await expect(card).toBeFocused();
+  await expect(editor).toBeHidden();
+  await expect(cardsPage).toBeVisible();
+  await expect(recordsPage).toBeHidden();
+  const shelfCard = page.locator(`[data-fp-open-card="${id}"]`);
+  await expect(shelfCard).toBeFocused();
+  await expect(shelfCard).toHaveAccessibleName('反光回忆卡片');
+  const shelf = page.getByRole('group', { name: '回忆卡片画廊' });
+  await expect(shelf.getByRole('button')).toHaveCount(1);
+  await expect(shelfCard).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Enter');
+  await expect(savedArtwork).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(actions.getByRole('button', { name: '下载卡片' })).toBeFocused();
   const download = page.waitForEvent('download');
   await actions.getByRole('button', { name: '下载卡片' }).click();
-  expect((await download).suggestedFilename()).toBe(`${title}.svg`);
+  expect((await download).suggestedFilename()).toBe('反光回忆卡片.svg');
 
-  const remove = actions.getByRole('button', { name: '删除卡片' });
+  await actions.getByRole('button', { name: '分享到广场' }).click();
   const confirmation = page.locator('[data-fp-dialog]');
-  await remove.click();
+  await confirmation.getByRole('textbox').fill('风格持久化验收');
+  await confirmation.getByRole('button', { name: '确认分享' }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(actions.getByRole('button', { name: '分享到广场' })).toHaveCount(0);
+  await expect(savedArtwork).toBeVisible();
+  const posts = await (await client.get('/api/footprint/posts/mine')).json();
+  const postId = posts.posts[0].id;
+  for (let index = 1; index <= 6; index++) {
+    const seededCard = await write('/api/footprint/cards', {
+      title: `轮播验收卡片 ${index}`,
+      eventIds: stored.cards[0].eventIds.slice(0, 1),
+    });
+    expect(seededCard.ok()).toBeTruthy();
+  }
+  await page.reload();
+  await page.locator('[data-fp-tab="studio"]').click();
+  await cardsTab.click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const firstCard = shelf.getByRole('button', { name: '轮播验收卡片 6' });
+  const secondCard = shelf.getByRole('button', { name: '轮播验收卡片 5' });
+  const previous = shelf.getByRole('button', { name: '上一张卡片' });
+  const next = shelf.getByRole('button', { name: '下一张卡片' });
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await previous.scrollIntoViewIfNeeded();
+  await page.mouse.move(4, 4);
+  await firstCard.evaluate((button) => button.focus({ preventScroll: true }));
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await previous.press('Enter');
+  await expect(shelfCard).toHaveAttribute('aria-current', 'true');
+  await next.press('Enter');
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  await secondCard.hover();
+  await expect(secondCard).toHaveAttribute('aria-current', 'true');
+  await page.mouse.move(4, 4);
+  await firstCard.focus();
+  await firstCard.scrollIntoViewIfNeeded();
+  await expect(firstCard).toHaveAttribute('aria-current', 'true');
+  const dragStart = await firstCard.boundingBox();
+  const dragX = dragStart.x + dragStart.width / 2;
+  const dragY = dragStart.y + Math.min(80, dragStart.height / 2);
+  await page.mouse.move(dragX, dragY);
+  await page.mouse.down();
+  await page.mouse.move(dragX - 110, dragY, { steps: 8 });
+  await page.mouse.up();
+  await expect(secondCard).toHaveAttribute('aria-current', 'true');
+  await expect(editor).toBeHidden();
+  await secondCard.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(firstCard).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(shelfCard).toBeFocused();
+  await shelfCard.click();
+  await expect(savedArtwork).toBeVisible();
+  expect((await (await client.get(`/api/footprint/posts/${postId}`)).json()).card.data.style).toBe(
+    'sky',
+  );
+  await page.mouse.click(4, 4);
+  await expect(editor).toBeHidden();
+  await expect(shelfCard).toBeFocused();
+  await page.locator('[data-fp-tab="square"]').click();
+  const post = page.locator(`[data-fp-open-post="${postId}"]`);
+  await post.click();
+  await page.locator('[data-fp-tab="studio"]').click();
+  await cardsTab.click();
+  await previous.click();
+  await shelfCard.click();
+  await actions.getByRole('button', { name: '删除卡片' }).click();
   await confirmation.getByRole('button', { name: '取消', exact: true }).click();
   await expect(confirmation).toBeHidden();
-  await expect(editor).toBeVisible();
-  await remove.click();
+  await expect(savedArtwork).toBeVisible();
+  await actions.getByRole('button', { name: '删除卡片' }).click();
   await confirmation.getByRole('button', { name: '确认删除' }).click();
-  await expect(card).toHaveCount(0);
-  expect((await (await client.get('/api/footprint/cards')).json()).total).toBe(0);
+  await expect(shelfCard).toHaveCount(0);
+  const remaining = await (await client.get('/api/footprint/cards')).json();
+  expect(remaining.total).toBe(6);
+  expect(remaining.cards.map((card) => card.id)).not.toContain(id);
+  expect(errors).toEqual([]);
 });

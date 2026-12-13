@@ -10,7 +10,8 @@ test.use({ deviceScaleFactor: 1 });
 async function verifyPostcardMotion(inbox, open, postcard) {
   const sheet = inbox.locator('[data-post-wall-sheet]');
   await inbox.emulateMedia({ reducedMotion: 'no-preference' });
-  await open.click();
+  await open.focus();
+  await inbox.keyboard.press('Enter');
   await expect(postcard).toBeVisible();
   await expect
     .poll(() =>

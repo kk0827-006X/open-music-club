@@ -1,7 +1,10 @@
 const { test, expect } = require('./business-test');
 const { useIsolatedBusinessServer } = require('./isolated-server');
-useIsolatedBusinessServer(test, 4348);
-const { PASSWORD } = require('./fixtures');
+const { seedCardStyle } = require('./card-style-fixture');
+
+const port = 4352;
+const origin = `http://127.0.0.1:${port}`;
+useIsolatedBusinessServer(test, port);
 test.use({ deviceScaleFactor: 1 });
 
 async function expectTracksAboveTitle(svg) {
@@ -22,30 +25,7 @@ async function expectTracksAboveTitle(svg) {
 test('回忆卡片预览、配色与各处反光效果', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const client = page.context().request;
-  async function write(url, data) {
-    const csrf = await client.get('/api/security/csrf-token');
-    return client.post(url, {
-      headers: { Origin: 'http://127.0.0.1:4348', 'X-CSRF-Token': (await csrf.json()).csrfToken },
-      data,
-    });
-  }
-  expect((await write('/api/auth/login', PASSWORD)).ok()).toBeTruthy();
-  for (let sourceId = 123; sourceId < 176; sourceId++) {
-    expect(
-      (
-        await write('/api/footprint/events', {
-          source: 'local',
-          sourceId: String(sourceId),
-          title: '配色验收歌曲',
-          artist: '隔离歌手',
-          durationMs: 60000,
-        })
-      ).ok(),
-    ).toBeTruthy();
-  }
-  await page.route('https://*.music.126.net/**', (route) => route.abort());
-
+  const { client, write } = await seedCardStyle(page, origin);
   await page.goto('/footprint');
   await page.locator('[data-fp-tab="studio"]').click();
   const recordsTab = page.getByRole('button', { name: '选择听歌记录', exact: true });

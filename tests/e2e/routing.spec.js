@@ -176,7 +176,7 @@ test('工作区和上传子路由支持直达、刷新、前进后退；切页�
   expect(errors).toEqual([]);
 });
 
-test('发现页复用全站过渡，淡出时保留唱片架且立即停止交互', async ({ page }) => {
+test('离开发现页时唱片架立即停止交互，返回后恢复', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await prepare(page);
   await page.goto('/discover');

@@ -115,19 +115,20 @@ test.describe('普通动效下的共享 Dock', () => {
     expect(await page.evaluate(() => window.__routingAudios.length)).toBe(1);
     expect(errors).toEqual([]);
   });
-});
 
-test('发现页直达和切回后完全淡入', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await prepare(page);
-  await page.goto('/discover');
-  const discover = page.locator('[data-discover-page]');
-  await expect(discover).toBeVisible();
-  await expect(discover).toHaveCSS('opacity', '1');
+  test('发现页通过共用淡入淡出过渡进入和退出', async ({ page }) => {
+    await prepare(page);
+    await page.goto('/discover');
+    const discover = page.locator('[data-discover-page]');
+    const opacity = () => discover.evaluate((panel) => Number(getComputedStyle(panel).opacity));
 
-  await page.locator('[data-nav="user"]').click();
-  await expect(discover).toBeHidden();
-  await page.locator('[data-nav="discover"]').click();
-  await expect(discover).toBeVisible();
-  await expect(discover).toHaveCSS('opacity', '1');
+    await expect(discover).toBeVisible();
+    await expect(discover).toHaveCSS('opacity', '1');
+    await page.locator('[data-nav="user"]').click();
+    await expect.poll(opacity, { intervals: [16, 16, 32] }).toBeLessThan(1);
+    await expect(discover).toBeHidden();
+    await page.locator('[data-nav="discover"]').click();
+    await expect(discover).toBeVisible();
+    await expect(discover).toHaveCSS('opacity', '1');
+  });
 });
