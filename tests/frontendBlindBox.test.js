@@ -470,3 +470,80 @@ describe('盲盒唱片抽取机', () => {
     });
   });
 });
+
+describe('我的盲盒左滑移除', () => {
+  it('区间内跟手，越界阻力递增，长距离拖动仍有上限', async () => {
+    const { resistSwipe } = await import(frontendModule('features/blind-box/FavoriteRow.tsx'));
+    assert.equal(resistSwipe(0), 0);
+    assert.equal(resistSwipe(-48), -48);
+    assert.equal(resistSwipe(-84), -84);
+    assert.ok(resistSwipe(-98) < -84);
+    assert.ok(resistSwipe(-98) - resistSwipe(-112) < -84 - resistSwipe(-98));
+    assert.ok(resistSwipe(-1000) >= -98);
+    assert.ok(resistSwipe(1000) <= 14);
+  });
+
+  it('键盘展开不会开箱，取消收藏失败时保留该行，可重试移除', async () => {
+    await withReactHarness(async (h) => {
+      let calls = 0;
+      let complete;
+      const pending = new Promise((resolve) => {
+        complete = resolve;
+      });
+      const saved = {
+        ...box(),
+        titles: ['测试曲目'],
+        covers: [],
+        favoritedAt: '2026-12-12 05:10:00',
+      };
+      await mount(
+        h,
+        client({
+          favorites: async () => ({ boxes: calls < 2 ? [saved] : [], total: calls < 2 ? 1 : 0 }),
+          unfavorite: async (id) => {
+            assert.equal(id, 7);
+            if (++calls === 1) throw new Error('失败');
+            await pending;
+            return box();
+          },
+        }),
+      );
+      const opener = h.require('[data-blind-box-open="7"]');
+      const remove = h.require('[data-blind-box-unfavorite="7"]');
+      const key = async (target, value) => {
+        await h.React.act(async () =>
+          target.dispatchEvent(
+            new h.window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: value }),
+          ),
+        );
+      };
+      await key(opener, 'ArrowLeft');
+      assert.equal(h.document.activeElement, remove);
+      assert.equal(remove.closest('li').dataset.revealed, 'true');
+      assert.equal(h.query('[data-blind-box-card]'), null);
+      await key(remove, 'Escape');
+      assert.equal(h.document.activeElement, opener);
+      assert.equal(remove.closest('li').dataset.revealed, 'false');
+      assert.equal(calls, 0);
+      for (let i = 1; i <= 2; i++) {
+        await key(opener, 'ArrowLeft');
+        await h.click('[data-blind-box-unfavorite="7"]');
+        assert.equal(calls, i);
+        if (i === 1) {
+          assert.equal(h.document.activeElement, opener);
+          assert.equal(h.query('[data-blind-box-open="7"]'), opener);
+          assert.match(h.require('[data-blind-box-status]').textContent, /失败/);
+        }
+      }
+      assert.equal(remove.disabled, true);
+      await h.React.act(async () => {
+        remove.click();
+        complete();
+      });
+      await h.flush();
+      assert.equal(calls, 2);
+      assert.equal(h.query('[data-blind-box-open="7"]'), null);
+      assert.match(h.document.body.textContent, /还没有收藏的盲盒/);
+    });
+  });
+});

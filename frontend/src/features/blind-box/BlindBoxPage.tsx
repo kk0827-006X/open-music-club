@@ -193,6 +193,7 @@ export function BlindBoxPage({
     try {
       const updated = await (next ? client.favorite(id) : client.unfavorite(id));
       setBox((previous) => (previous?.id === updated.id ? updated : previous));
+      if (!next) setFavorites((items) => items.filter((item) => item.id !== id));
       setFavoritesTotal((total) => Math.max(0, total + (next ? 1 : -1)));
       setStatus(next ? '已收藏这个盲盒' : '已取消收藏');
       setCollectionRevision((value) => value + 1);

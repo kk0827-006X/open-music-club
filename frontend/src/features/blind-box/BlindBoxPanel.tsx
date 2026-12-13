@@ -1,14 +1,15 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type {
   BlindBoxSummary,
   RankingEntry,
   RankingMetric,
 } from '../../services/music/blind-box.ts';
-import { FALLBACK_COVER, safeCoverUrl } from '../../shared/music.ts';
+import { safeCoverUrl } from '../../shared/music.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
 import { Icon, IconButton } from '../../shared/react/ui.tsx';
 import { TabButtons } from '../../shared/react/TabButtons.tsx';
-import { formatStamp, twoDigits } from './display.ts';
+import { twoDigits } from './display.ts';
+import { FavoriteRow } from './FavoriteRow.tsx';
 
 export type PanelTab = 'favorites' | 'ranking';
 const TABS = [
@@ -93,57 +94,20 @@ function FavoritesList({
   busy,
   saving,
 }: Pick<PanelProps, 'favorites' | 'onOpen' | 'onUnfavorite' | 'busy' | 'saving'>) {
-  if (!favorites.length) {
-    return <EmptyShelf />;
-  }
+  const [revealed, setRevealed] = useState<number | null>(null);
+  if (!favorites.length) return <EmptyShelf />;
   return (
     <ol className="blind-box-favorites">
-      {favorites.map((box, index) => {
-        const covers = box.covers.length ? box.covers.slice(0, 3) : [FALLBACK_COVER];
-        return (
-          <li key={box.id}>
-            <button
-              type="button"
-              className="blind-box-favorite-open"
-              data-blind-box-open={box.id}
-              aria-label={`打开第 ${index + 1} 个收藏盲盒`}
-              disabled={busy}
-              onClick={() => onOpen(box.id)}
-            >
-              <span className="blind-box-favorite-index">{twoDigits(index + 1)}</span>
-              <span className="blind-box-favorite-covers">
-                {covers.map((cover, coverIndex) => (
-                  <img
-                    key={coverIndex}
-                    src={safeCoverUrl(cover)}
-                    alt=""
-                    loading="lazy"
-                    onError={replaceBrokenCover}
-                  />
-                ))}
-              </span>
-              <span className="blind-box-favorite-copy">
-                <b>
-                  {box.styleLabel} · {box.trackCount} 首
-                </b>
-                <small>
-                  {box.titles[0] || '—'}
-                  {box.trackCount > 1 ? ' 等' : ''}
-                </small>
-              </span>
-              <time>{formatStamp(box.favoritedAt)}</time>
-            </button>
-            <IconButton
-              icon="close"
-              className="blind-box-favorite-remove"
-              data-blind-box-unfavorite={box.id}
-              aria-label={`取消收藏第 ${index + 1} 个盲盒`}
-              disabled={busy || saving}
-              onClick={() => onUnfavorite(box.id)}
-            />
-          </li>
-        );
-      })}
+      {favorites.map((box, index) => (
+        <FavoriteRow
+          key={box.id}
+          box={box}
+          index={index}
+          revealed={revealed === box.id}
+          onReveal={setRevealed}
+          {...{ busy, saving, onOpen, onUnfavorite }}
+        />
+      ))}
     </ol>
   );
 }

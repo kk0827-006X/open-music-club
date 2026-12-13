@@ -129,3 +129,150 @@ for (const compact of [false, true]) {
     },
   );
 }
+
+test.describe('我的盲盒左滑', () => {
+  test.use({ hasTouch: true });
+  test('短滑回弹、横滑互斥，只有点垃圾桶才取消收藏', async ({ page }, info) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await installBusinessScene(page.context());
+    await mockWorkspace(page);
+    await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-entry-phase', 'ready');
+    await page.locator('[data-nav="discover"]').click();
+    const calls = [];
+    const names = ['普选', '无声花园', '低空回声', '潮汐信号', '晨光'];
+    let saved = Array.from({ length: 9 }, (_, i) => ({
+      id: i + 1,
+      style: 'all',
+      styleLabel: '全部',
+      trackCount: 3,
+      titles: [names[i % 5]],
+      createdAt: '2026-12-12 13:09:00',
+      covers: [1, 2, 3].map((n) => '/api/local/music/' + (((n + i) % 5) + 1) + '/cover'),
+      favoritedAt: '2026-12-12 13:10:00',
+    }));
+    const fullBox = (id, favorited) => {
+      const item = saved.find((entry) => entry.id === id);
+      return {
+        ...item,
+        favorited,
+        tracks: item.covers.map((coverUrl, i) => ({
+          key: 'local:' + (i + 1),
+          source: 'local',
+          sourceId: String(i + 1),
+          title: names[i],
+          artist: '隔离歌手',
+          album: '测试合辑',
+          coverUrl,
+          available: true,
+          style: 'other',
+          styleLabel: '综合',
+          durationMs: 125000,
+          duration: '2:05',
+        })),
+      };
+    };
+    await page.route('**/api/local/music/*/cover', (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-2);
+      return route.fulfill({
+        path: 'frontend/public/images/album-placeholder-0' + id + '.svg',
+        contentType: 'image/svg+xml',
+      });
+    });
+    await page.route('**/api/me/blind-box/boxes?*', (route) =>
+      route.fulfill({ json: { boxes: saved, total: saved.length } }),
+    );
+    await page.route('**/api/me/blind-box/boxes/*', (route) => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').at(-1));
+      calls.push(['open', id]);
+      return route.fulfill({ json: { box: fullBox(id, true) } });
+    });
+    await page.route('**/api/me/blind-box/boxes/*/favorite', async (route) => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').at(-2));
+      calls.push([route.request().method(), id]);
+      const updated = fullBox(id, false);
+      saved = saved.filter((b) => b.id !== id);
+      return route.fulfill({ json: { box: updated } });
+    });
+    await page.getByRole('tab', { name: '音乐盲盒', exact: true }).click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const open = (id) => page.locator('[data-blind-box-open="' + id + '"]');
+    const trash = (id) => page.locator('[data-blind-box-unfavorite="' + id + '"]');
+    const panel = page.getByRole('complementary', { name: '盲盒收藏与榜单' });
+    const offset = async (id) =>
+      open(id).evaluate((el) =>
+        Math.round(el.getBoundingClientRect().left - el.closest('li').getBoundingClientRect().left),
+      );
+    async function point(id) {
+      const r = await open(id).evaluate((el) => el.closest('li').getBoundingClientRect().toJSON());
+      return { x: Math.round(r.left + r.width * 0.62), y: Math.round(r.top + r.height / 2) };
+    }
+    async function drag(id, distance) {
+      const { x, y } = await point(id);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + distance, y, { steps: 5 });
+      await page.mouse.up();
+    }
+    await expect(open(1)).toBeVisible();
+    await expect(trash(1)).not.toBeInViewport();
+    await drag(1, -25);
+    await expect.poll(() => offset(1)).toBe(0);
+    await drag(1, -165);
+    await expect.poll(() => offset(1)).toBe(-84);
+    await expect(trash(1)).toBeInViewport();
+    await expect(trash(1).locator('[data-ui-icon="trash"]')).toBeVisible();
+    await page.mouse.move(30, 30);
+    await panel.screenshot({ path: info.outputPath('swipe.png') });
+    await drag(2, -92);
+    await expect.poll(() => offset(1)).toBe(0);
+    await expect.poll(() => offset(2)).toBe(-84);
+    await drag(2, 64);
+    await expect.poll(() => offset(2)).toBe(0);
+    const p = await point(1);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.wheel(72, 0);
+    await expect.poll(() => offset(1)).toBe(-84);
+    await page.mouse.click(703, 115);
+    await expect.poll(() => offset(1)).toBe(0);
+    expect(calls).toEqual([]);
+    await open(1).click();
+    await expect.poll(() => calls).toEqual([['open', 1]]);
+    await expect(open(1)).toBeEnabled();
+    await expect(page.locator('[data-blind-box-save]')).toHaveAttribute('aria-pressed', 'true');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .locator('[data-blind-box-panel-body]')
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const touch = await page.context().newCDPSession(page);
+    async function swipe(id, dx, dy, cancel = false) {
+      const { x, y } = await point(id);
+      const send = (type, points) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      await send('touchStart', [{ x, y }]);
+      for (let n = 1; n <= 5; n++)
+        await send('touchMove', [{ x: x + (dx * n) / 5, y: y + (dy * n) / 5 }]);
+      await send(cancel ? 'touchCancel' : 'touchEnd', []);
+    }
+    await swipe(1, -70, 0, true);
+    await expect.poll(() => offset(1)).toBe(0);
+    await swipe(1, -112, 4);
+    await expect.poll(() => offset(1)).toBe(-84);
+    expect(calls).toEqual([['open', 1]]);
+    await trash(1).tap();
+    await expect(open(1)).toHaveCount(0);
+    await expect(panel).toContainText('收藏 8 箱');
+    await expect(page.locator('[data-blind-box-save]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-blind-box-card]')).toHaveCount(3);
+    await swipe(4, 4, -95);
+    await expect
+      .poll(() => page.locator('[data-blind-box-panel-body]').evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    expect(calls).toEqual([
+      ['open', 1],
+      ['DELETE', 1],
+    ]);
+    expect(errors).toEqual([]);
+  });
+});
