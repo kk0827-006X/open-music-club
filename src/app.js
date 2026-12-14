@@ -26,6 +26,7 @@ const { createDanmakuService } = require('./services/danmaku.service');
 const { createUserProfileRouter } = require('./routes/userProfile.routes');
 const { createAccountClosureRouter } = require('./routes/accountClosure.routes');
 const { createFootprintRouter } = require('./routes/footprint.routes');
+const { createFingerprintRouter } = require('./routes/fingerprint.routes');
 const { createAvatarStudioRouter } = require('./routes/avatarStudio.routes');
 const { createFriendsRouter } = require('./routes/friends.routes');
 const { createListeningRoomsRouter } = require('./routes/listeningRooms.routes');
@@ -213,6 +214,12 @@ function createApp({
     app.post('/api/me/blind-box/draw', requireLogin, rateLimiters.netease);
   }
   app.use(
+    '/api/fingerprint',
+    requireLogin,
+    ...(rateLimiters ? [rateLimiters.fingerprint] : []),
+    createFingerprintRouter({ database }),
+  );
+  app.use(
     '/api/avatar-studio',
     requireLogin,
     ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
@@ -312,6 +319,7 @@ function createApp({
       (listeningRoomsRequest ||
         requestPath === '/api/me/account' ||
         [
+          '/api/fingerprint',
           '/api/footprint',
           '/api/me/friends',
           POST_OFFICE_PATH,

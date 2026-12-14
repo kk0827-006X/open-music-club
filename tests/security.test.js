@@ -140,6 +140,7 @@ describe('公网通信安全基线', () => {
       'download',
       'netease',
       'friendRequests',
+      'fingerprint',
       'accountClosure',
       'listeningRooms',
       'listeningRoomJoin',

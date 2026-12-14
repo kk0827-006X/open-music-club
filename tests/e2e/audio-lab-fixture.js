@@ -33,4 +33,4 @@ async function setup(page, initialQueue = []) {
   return errors;
 }
 
-module.exports = { setup };
+module.exports = { setup, beat };

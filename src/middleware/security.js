@@ -126,6 +126,7 @@ function createRateLimiters(config, createStore) {
     ),
     ...Object.fromEntries(
       [
+        'fingerprint',
         'accountClosure',
         'listeningRooms',
         'listeningRoomJoin',

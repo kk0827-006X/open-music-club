@@ -79,6 +79,12 @@ NETEASE_SESSION_ENCRYPTION_KEY=
 - 音乐足迹记录成功开播的快照，支持查看个人时间轴和里程碑、写随笔及制作回忆卡片。主动分享后，卡片可在成员广场被已登录成员浏览、点赞和评论。服务端入口为 `/api/footprint`。[音乐足迹功能说明](docs/music-footprint-integration.md)
 - 共用弹窗沿用原生 `dialog`，统一进入、退出及遮罩动效，遵循系统「减少动态效果」设置。[前端架构与开发指南](docs/frontend-architecture.md)
 
+## 听歌识曲
+
+在播放器打开「音频实验室 → 听歌识曲」，无需先生成声纹档案。选择 3 秒以上、最多 32 MB 的音频文件（分析前 20 秒），或在 HTTPS 或本机环境授权麦克风录音 10 秒。录音前建议暂停播放。取消、离开面板或切歌时会终止识别并释放麦克风。
+
+浏览器只向本站提交指纹和旋律特征，不上传音频。登录后可访问 `GET /api/fingerprint/library` 和 `POST /api/fingerprint/match`，生产环境按账号每分钟合计最多 12 次，匹配请求受 CSRF 保护。首次访问识曲库时，SQLite 从随代码发布的 `src/db/seeds/fingerprint-seed.json` 导入《起风了》《开始懂了》。仅在这两首内匹配，先查指纹，再尝试旋律。旋律结果可能误判。识曲服务不保存查询片段或特征，不扫描用户音乐。
+
 ## 像素小人工坊
 
 像素小人工坊入口位于「用户 → 像素工坊」，配色与基础换装流程沿用 zyr 原版，布局按本站用户页适配：六类部件并列选择与清除、八套渐变调色板、四套肤色，自动换装点击风格预设即可生成搭配，支持部件锁定、保持当前主题及最近六个生成方案套用；形象库支持保存、套用、设为当前和二次点击确认删除。最多保存 50 个形象，使用本站登录会话按账号隔离；退出或重新登录后旧工坊上下文失效，返回标签页时在后台核验会话，同一会话保留页面、草稿及历史，仅身份变化或登录失效时清理旧状态。草稿与搭配历史仅保存在组件内存，离开工坊后清理；当前工坊形象不自动替换站内头像。照片定制、音频分析和识曲尚未接入。
@@ -137,6 +143,7 @@ Open Music Club 自有代码采用 [MIT License](LICENSE)。以下子模块、�
 | --- | --- |
 | [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) / Binaryify | `vendor/api-enhanced/` 通过 [`.gitmodules`](.gitmodules) 指向[项目使用的子模块 Fork](https://github.com/kk0827-006X/api-enhanced.git)。子模块固定提交的 `package.json` 和 `LICENSE` 标明 MIT，许可保留 Binaryify 的版权声明。 |
 | [React Bits](https://github.com/DavidHDev/react-bits/tree/1eeb6f105c68b964289d85dabbe84a1d551f3797/src/ts-default/Components/LineSidebar) | `frontend/src/shared/react/react-bits/` 及[来源说明](frontend/src/shared/react/react-bits/README.md)所列的关联移植文件适用 [MIT + Commons Clause License Condition v1.0](frontend/src/shared/react/react-bits/LICENSE.md)，Copyright (c) 2026 David Haz。组件可以作为网站或应用的组成部分使用。组件本身不得单独转售、再许可或独立再分发，包括以组件包或移植版的形式分发。这部分不包含在本项目的纯 MIT 授权范围内。 |
+| [音乐指纹库](https://github.com/jy111-ctrl/zyr-open-music-club/tree/17caadf9af51a6b5103752a461008b0f8e1ec5a2/音乐指纹库) | 适配频谱峰值、指纹与旋律匹配算法及两首歌的特征数据。当前仓库未记录该来源的许可证。 |
 | [音乐小人模型](https://github.com/jy111-ctrl/zyr-open-music-club/tree/7abdf3276b264e140c514d17cd4c0f90b45450cc/音乐小人模型) | 适配音频特征提取、分类模型、知识库、权重和搭配生成规则。当前仓库未记录该来源的许可证。 |
 | [jy111-ctrl/zyr-open-music-club](https://github.com/jy111-ctrl/zyr-open-music-club/blob/17caadf9af51a6b5103752a461008b0f8e1ec5a2/studio/app.js) | 像素小人工坊参考 `17caadf9af51a6b5103752a461008b0f8e1ec5a2` 的 `studio/app.js` 中的静态像素图案、色板及同版本 `studio/views.js` 的预设。交互和 SVG 渲染按本站架构实现。当前仓库未记录该来源的许可证。 |
 | `cxbcrj/open-music-club-wqh` | 音乐足迹接入来源为 `8145f62c8671521ba617a4eb3af73825588e2aa8` 根目录的 `music footprint` 接入包，回忆卡片另参考 `music footprint3` 的视觉设计。当前仓库记录了来源标识、版本及接入范围，未附上游链接或许可证。 [足迹接入说明](docs/music-footprint-integration.md) · [修改记录](docs/修改记录.md) |

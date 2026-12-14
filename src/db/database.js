@@ -5,6 +5,7 @@ const { initializeNeteaseSessionSchema } = require('./neteaseSession');
 const { initializeFootprintSchema } = require('./footprint');
 const { initializeApplicationNotificationSchema } = require('./applicationNotifications');
 const { initializeAccessLifecycleSchema } = require('./accessLifecycle');
+const { initializeFingerprintSchema } = require('./fingerprint');
 const { initializeAvatarStudioSchema } = require('./avatarStudio');
 const { initializeFriendsSchema } = require('./friends');
 const { initializeBlindBoxSchema } = require('./blindBox');
@@ -202,6 +203,7 @@ function initializeSchema(database) {
   initializeApplicationNotificationSchema(database);
   initializeAccessLifecycleSchema(database);
   initializeAvatarStudioSchema(database);
+  initializeFingerprintSchema(database);
   initializeFriendsSchema(database);
   initializePostOfficeSchema(database);
   initializeBlindBoxSchema(database);

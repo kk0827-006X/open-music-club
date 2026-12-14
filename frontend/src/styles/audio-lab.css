@@ -370,3 +370,27 @@
     margin-left: auto;
   }
 }
+
+.lab-identify {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  margin-bottom: 18px;
+  color: var(--lab-gold);
+  background: var(--lab-screen);
+  border-radius: 10px;
+}
+.lab-identify h3,
+.lab-identify p {
+  margin: 0;
+}
+.lab-identify strong {
+  font-size: clamp(1rem, 3vw, 1.4rem);
+  line-height: 1.5;
+  margin-block: 18px;
+}
+.lab-identify small,
+.lab-identify p {
+  font-size: 0.8rem;
+  line-height: 1.7;
+}

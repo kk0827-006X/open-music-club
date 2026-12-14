@@ -7,6 +7,7 @@ import type { PlayerController, PlayerState } from '../player-core';
 import { clear, exportProfile, liveCharts, profileChart, readouts } from './display';
 import { views, type Profile, type View } from './profile';
 import { liveMeter, type Metrics } from './signal';
+import { FingerprintPanel } from './fingerprint/FingerprintPanel.tsx';
 import { generateProfile, ProfileError } from './source';
 
 type Props = {
@@ -193,6 +194,7 @@ function Archive({
 }
 
 function LabSession({ player, state, following, toggle }: Props) {
+  const [identify, setIdentify] = useState(false);
   const [profile, setProfile] = useState<Profile>();
   const [view, setView] = useState<View>('spectrum');
   const [live, setLive] = useState(true);
@@ -264,61 +266,72 @@ function LabSession({ player, state, following, toggle }: Props) {
           </button>
         )}
       </div>
-      {live || !profile ? (
-        <Live player={player} paused={state.paused} />
+      {identify ? (
+        <FingerprintPanel back={() => setIdentify(false)} />
       ) : (
-        <Archive profile={profile} view={view} select={setView} />
-      )}
-      {error && (
-        <p className="lab-error" role="alert">
-          {error}
-        </p>
-      )}
-      <footer className="lab-footer">
-        <p role="status">
-          {busy
-            ? '正在读取音频并计算声纹…'
-            : live
-              ? '档案仅在本机生成，最多分析前 120 秒。'
-              : '已分析 ' + clock(profile?.seconds ?? 0) + ' · 每 15 秒估算一次节拍'}
-        </p>
-        {busy ? (
-          <button
-            type="button"
-            onClick={() => {
-              job.current?.abort();
-              job.current = null;
-              setBusy(false);
-            }}
-          >
-            取消分析
-          </button>
-        ) : live ? (
-          <button
-            type="button"
-            className="lab-action"
-            onClick={generate}
-            disabled={state.quality.switching}
-          >
-            {profile ? '查看声纹档案' : '生成声纹档案'}
-          </button>
-        ) : (
-          profile && (
-            <div>
-              <button type="button" onClick={() => setLive(true)}>
-                返回实时
+        <>
+          {live || !profile ? (
+            <Live player={player} paused={state.paused} />
+          ) : (
+            <Archive profile={profile} view={view} select={setView} />
+          )}
+          {error && (
+            <p className="lab-error" role="alert">
+              {error}
+            </p>
+          )}
+          <footer className="lab-footer">
+            <p role="status">
+              {busy
+                ? '正在读取音频并计算声纹…'
+                : live
+                  ? '档案仅在本机生成，最多分析前 120 秒。'
+                  : '已分析 ' + clock(profile?.seconds ?? 0) + ' · 每 15 秒估算一次节拍'}
+            </p>
+            {!busy && (
+              <button type="button" onClick={() => setIdentify(true)}>
+                听歌识曲
               </button>
+            )}
+            {busy ? (
+              <button
+                type="button"
+                onClick={() => {
+                  job.current?.abort();
+                  job.current = null;
+                  setBusy(false);
+                }}
+              >
+                取消分析
+              </button>
+            ) : live ? (
               <button
                 type="button"
                 className="lab-action"
-                onClick={() => exportProfile(profile, view, track.title, track.artist)}
+                onClick={generate}
+                disabled={state.quality.switching}
               >
-                导出 PNG
+                {profile ? '查看声纹档案' : '生成声纹档案'}
               </button>
-            </div>
-          )
-        )}
-      </footer>
+            ) : (
+              profile && (
+                <div>
+                  <button type="button" onClick={() => setLive(true)}>
+                    返回实时
+                  </button>
+                  <button
+                    type="button"
+                    className="lab-action"
+                    onClick={() => exportProfile(profile, view, track.title, track.artist)}
+                  >
+                    导出 PNG
+                  </button>
+                </div>
+              )
+            )}
+          </footer>
+        </>
+      )}
     </>
   );
 }
