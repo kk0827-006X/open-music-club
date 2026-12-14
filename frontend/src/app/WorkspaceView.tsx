@@ -343,6 +343,9 @@ export function WorkspaceView({
         />
       )}
       <SettingsDialog
+        qualityPlayer={player}
+        lowPerformance={archiveScene.lowPerformance}
+        onLowPerformanceChange={archiveScene.changeLowPerformance}
         role={role}
         playbackMotion={archiveScene.playbackMotion}
         onPlaybackMotionChange={archiveScene.changePlaybackMotion}

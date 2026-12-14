@@ -12,16 +12,28 @@ it('设置按分类呈现，复用关闭图标并将播放控制留给工作区'
     await h.React.act(async () => ref.current.show());
     assert.equal(h.require('[data-settings-dialog]').open, true);
     assert.equal(h.require('[data-settings-close] [data-ui-icon]').dataset.uiIcon, 'close');
-    for (const name of ['账号与安全', '播放偏好', '外观与动效', '上传偏好', '数据与关于'])
+    for (const name of ['账号与安全', '播放偏好', '外观与动效', '关于'])
       assert.ok(h.require('[data-settings-dialog]').textContent.includes(name));
-    assert.equal(h.require('[aria-label="减少动态效果"]').disabled, true);
+    assert.equal(h.query('[data-settings-category="upload"]'), null);
+    assert.doesNotMatch(h.require('[data-settings-content]').textContent, /减少动态效果|歌词字号/);
+    assert.equal(h.require('[aria-label="低性能模式"]').getAttribute('aria-checked'), 'false');
     const visibility = h.require('[aria-label="播放器常驻显示"]');
     assert.equal(visibility.disabled, false);
     assert.equal(visibility.getAttribute('aria-checked'), 'false');
     await h.click('[data-settings-category="playback"]');
-    assert.equal(h.require('[aria-label="默认音量"]').disabled, true);
-    assert.equal(h.require('[aria-label="播放模式"]').disabled, true);
+    assert.doesNotMatch(
+      h.require('[data-settings-content]').textContent,
+      /默认音量|播放模式|播放进度恢复/,
+    );
+    await h.click('[aria-label="默认显示弹幕"]');
+    assert.equal(JSON.parse(h.window.localStorage.getItem('omc:player:danmaku')).visible, false);
+    await h.click('[data-settings-category="about"]');
+    assert.doesNotMatch(h.require('[data-settings-content]').textContent, /恢复默认|清理缓存/);
     await h.click('[data-settings-category="account"]');
+    assert.doesNotMatch(
+      h.require('[data-settings-content]').textContent,
+      /未接入|账户资料|设备与登录/,
+    );
     assert.equal(h.require('[data-settings-logout]').disabled, true);
     await h.render(
       h.React.createElement(SettingsDialog, {

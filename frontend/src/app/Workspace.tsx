@@ -1,3 +1,4 @@
+import { DanmakuPreferencesProvider } from '../shared/react/danmaku-preferences.tsx';
 import { useMemo, useRef, useState } from 'react';
 import { demoAlbums } from '../features/music-library/album-data.ts';
 import { createPersonalLibraryClient } from '../services/music/personal-library.ts';
@@ -61,19 +62,21 @@ export default function Workspace(props: WorkspaceProps) {
     show: navigation.show,
   });
   return (
-    <WorkspaceView
-      workspace={props}
-      refs={refs}
-      navigation={navigation}
-      archiveScene={archiveScene}
-      playerCommands={playerCommands}
-      client={client}
-      footprints={footprints}
-      selected={selected}
-      onSelected={setSelected}
-      expanded={expanded}
-      onExpandedChanged={setExpanded}
-      onSettingsOpenChanged={setSettingsOpen}
-    />
+    <DanmakuPreferencesProvider>
+      <WorkspaceView
+        workspace={props}
+        refs={refs}
+        navigation={navigation}
+        archiveScene={archiveScene}
+        playerCommands={playerCommands}
+        client={client}
+        footprints={footprints}
+        selected={selected}
+        onSelected={setSelected}
+        expanded={expanded}
+        onExpandedChanged={setExpanded}
+        onSettingsOpenChanged={setSettingsOpen}
+      />
+    </DanmakuPreferencesProvider>
   );
 }

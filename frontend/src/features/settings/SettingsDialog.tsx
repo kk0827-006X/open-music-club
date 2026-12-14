@@ -1,9 +1,10 @@
+import { PlaybackPreferences, type QualityPlayer } from './PlaybackPreferences.tsx';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Modal } from '../../shared/react/ui.tsx';
 import { getThemeState, setThemePreference, subscribeTheme } from '../../shared/theme.ts';
 import { NeteaseAccountPanel } from './NeteaseAccountPanel.tsx';
 import { AccountClosureSettings } from './AccountClosureDialog.tsx';
-import { PreviewToggle, SettingsRow, SettingsSwitch } from './SettingsControls.tsx';
+import { SettingsRow, SettingsSwitch } from './SettingsControls.tsx';
 import { PasswordForm } from '../auth/PasswordForm.tsx';
 import { TwoFactorPanel } from '../auth/TwoFactorPanel.tsx';
 
@@ -11,8 +12,7 @@ const categories = [
   ['account', '账号与安全'],
   ['playback', '播放偏好'],
   ['appearance', '外观与动效'],
-  ['upload', '上传偏好'],
-  ['about', '数据与关于'],
+  ['about', '关于'],
 ] as const;
 type Category = (typeof categories)[number][0];
 export interface SettingsDialogHandle {
@@ -21,14 +21,13 @@ export interface SettingsDialogHandle {
   close(): void;
 }
 
-function Pending() {
-  return <span className="settings-pending">未接入</span>;
-}
-
 export const SettingsDialog = forwardRef<
   SettingsDialogHandle,
   {
     role?: 'admin' | 'user';
+    qualityPlayer?: QualityPlayer;
+    lowPerformance?: boolean;
+    onLowPerformanceChange?: (enabled: boolean) => void;
     playbackMotion?: boolean;
     onPlaybackMotionChange?: (enabled: boolean) => void;
     lowArchiveQuality?: boolean;
@@ -47,6 +46,9 @@ export const SettingsDialog = forwardRef<
     onAccountClosed,
     onOpen,
     onClose,
+    qualityPlayer,
+    lowPerformance = false,
+    onLowPerformanceChange,
     playbackMotion = true,
     onPlaybackMotionChange,
     lowArchiveQuality = false,
@@ -179,9 +181,6 @@ export const SettingsDialog = forwardRef<
               ))}
             </div>
           </SettingsRow>
-          <SettingsRow name="减少动态效果" description="简化界面过渡和三维动态">
-            <PreviewToggle label="减少动态效果" />
-          </SettingsRow>
           <SettingsRow name="播放器常驻显示" description="开启后底部播放栏保持显示">
             <SettingsSwitch
               label="播放器常驻显示"
@@ -189,12 +188,15 @@ export const SettingsDialog = forwardRef<
               onChange={onKeepPlayerVisibleChange}
             />
           </SettingsRow>
-          <SettingsRow name="歌词字号" description="展开播放器中的歌词文字大小">
-            <select aria-label="歌词字号" disabled>
-              <option>标准</option>
-              <option>小</option>
-              <option>大</option>
-            </select>
+          <SettingsRow
+            name="低性能模式"
+            description="档案墙使用流畅画质，减少动画并暂停音乐律动。关闭后恢复原设置。"
+          >
+            <SettingsSwitch
+              label="低性能模式"
+              checked={lowPerformance}
+              onChange={onLowPerformanceChange}
+            />
           </SettingsRow>
           <SettingsRow
             name="降低三维档案墙画质"
@@ -202,6 +204,7 @@ export const SettingsDialog = forwardRef<
           >
             <SettingsSwitch
               label="降低三维档案墙画质"
+              disabled={lowPerformance}
               checked={lowArchiveQuality}
               onChange={onLowArchiveQualityChange}
             />
@@ -209,6 +212,7 @@ export const SettingsDialog = forwardRef<
           <SettingsRow name="播放动效" description="专辑档案随音乐起伏；关闭可减少性能开销">
             <SettingsSwitch
               label="播放动效"
+              disabled={lowPerformance}
               checked={playbackMotion}
               onChange={onPlaybackMotionChange}
             />
@@ -219,36 +223,13 @@ export const SettingsDialog = forwardRef<
       return (
         <>
           {heading('播放偏好')}
-          <SettingsRow name="默认音量" description="此处不改变当前音乐音量">
-            <input
-              type="range"
-              min="0"
-              max="100"
-              defaultValue="62"
-              aria-label="默认音量"
-              disabled
-            />
-            <span>62%</span>
-          </SettingsRow>
-          <SettingsRow name="播放模式" description="顺序、随机与循环播放">
-            <select aria-label="播放模式" disabled>
-              <option>顺序播放</option>
-              <option>随机播放</option>
-              <option>单曲循环</option>
-            </select>
-          </SettingsRow>
-          <SettingsRow name="播放进度恢复" description="重新打开网站后的播放位置">
-            <PreviewToggle label="播放进度恢复" />
-          </SettingsRow>
+          <PlaybackPreferences player={qualityPlayer} />
         </>
       );
     if (category === 'account')
       return (
         <>
           {heading('账号与安全')}
-          <SettingsRow name="账户资料" description="头像与个人音乐收藏仍在用户页管理">
-            <Pending />
-          </SettingsRow>
           <SettingsRow name="修改密码" description="账号密码管理">
             <button type="button" data-settings-password onClick={() => setChangingPassword(true)}>
               修改密码
@@ -273,9 +254,6 @@ export const SettingsDialog = forwardRef<
               </button>
             </SettingsRow>
           )}
-          <SettingsRow name="设备与登录" description="登录设备与会话管理">
-            <Pending />
-          </SettingsRow>
           <SettingsRow name="退出当前登录" description="清除当前会话，停止播放并返回登录页">
             <button
               type="button"
@@ -296,39 +274,9 @@ export const SettingsDialog = forwardRef<
           )}
         </>
       );
-    if (category === 'upload')
-      return (
-        <>
-          {heading('上传偏好')}
-          <SettingsRow name="音频标签识别" description="沿用上传页现有流程，此处不改变识别行为">
-            <PreviewToggle label="音频标签识别" />
-          </SettingsRow>
-          <SettingsRow name="默认封面" description="无内嵌封面时的展示样式">
-            <select aria-label="默认封面" disabled>
-              <option>网站默认</option>
-            </select>
-          </SettingsRow>
-          <SettingsRow name="上传前确认" description="元数据与音频信息确认">
-            <PreviewToggle label="上传前确认" />
-          </SettingsRow>
-        </>
-      );
     return (
       <>
-        {heading('数据与关于')}
-        <SettingsRow
-          name="恢复默认设置"
-          description="主题、底栏常驻、三维档案墙画质与播放动效偏好保存在当前浏览器"
-        >
-          <button type="button" disabled>
-            恢复默认
-          </button>
-        </SettingsRow>
-        <SettingsRow name="清理缓存" description="不删除音乐、歌单或收藏">
-          <button type="button" disabled>
-            清理缓存
-          </button>
-        </SettingsRow>
+        {heading('关于')}
         <SettingsRow name="音乐来源" description="本地音乐与网易云独立存储，共用播放器">
           <span>LOCAL / NETEASE</span>
         </SettingsRow>

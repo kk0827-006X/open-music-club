@@ -1,9 +1,9 @@
+import { KINDS, useDanmakuPreferences } from '../../../shared/react/danmaku-preferences.tsx';
 import { useId, useMemo, useState, type CSSProperties } from 'react';
 import {
   createDanmakuClient,
   safeDanmakuMediaUrl,
   type DanmakuClient,
-  type DanmakuKind,
 } from '../../../services/music/danmaku.ts';
 import { useReducedMotion } from '../../../shared/react/hooks.ts';
 import { IconButton } from '../../../shared/react/ui.tsx';
@@ -12,32 +12,6 @@ import { DanmakuPanel, kindLabels } from './DanmakuPanel.tsx';
 import { useDanmakuMessages } from './useDanmakuMessages.ts';
 
 const DISPLAY_DURATION_MS = 4800;
-const PREF_KEY = 'omc:player:danmaku';
-const KINDS = ['text', 'image', 'voice'] as const;
-type Preferences = { visible: boolean; blocked: DanmakuKind[] };
-
-function readPreferences(): Preferences {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(PREF_KEY) ?? 'null');
-    return {
-      visible: stored?.visible !== false,
-      blocked: KINDS.filter(
-        (kind) => Array.isArray(stored?.blocked) && stored.blocked.includes(kind),
-      ),
-    };
-  } catch {
-    return { visible: true, blocked: [] };
-  }
-}
-
-function storePreferences(preferences: Preferences) {
-  try {
-    window.localStorage.setItem(PREF_KEY, JSON.stringify(preferences));
-  } catch {
-    // 浏览器禁用存储时仍保留当前播放器内的设置。
-  }
-}
-
 export interface PlayerDanmakuProps {
   track: MusicItem;
   positionMs: number;
@@ -57,7 +31,7 @@ export function PlayerDanmaku({
   const reduced = useReducedMotion();
   const client = useMemo(() => injectedClient ?? createDanmakuClient(), [injectedClient]);
   const [open, setOpen] = useState(false);
-  const [preferences, setPreferences] = useState(readPreferences);
+  const { preferences, updatePreferences } = useDanmakuPreferences();
   const track = { source, sourceId };
   const position = Math.max(
     0,
@@ -84,11 +58,6 @@ export function PlayerDanmaku({
         )
         .slice(-3)
     : [];
-
-  function updatePreferences(next: Preferences) {
-    setPreferences(next);
-    storePreferences(next);
-  }
 
   return (
     <section className="player-danmaku" aria-label="歌曲弹幕" data-player-danmaku>

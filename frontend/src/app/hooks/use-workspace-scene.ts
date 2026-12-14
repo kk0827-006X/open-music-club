@@ -31,9 +31,26 @@ export function useWorkspaceScene({
   refs: Pick<WorkspaceRefs, 'sceneContainer' | 'library'>;
 }) {
   const { sceneContainer, library } = refs;
-  const reduced = useReducedMotion();
-  const [playbackMotion, setPlaybackMotion] = useState(readPlaybackMotion);
-  const [lowArchiveQuality, setLowArchiveQuality] = useState(readLowArchiveQuality);
+  const [lowPerformance, setLowPerformance] = useState(() => {
+    try {
+      return window.localStorage.getItem('omc:low-performance') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const changeLowPerformance = (enabled: boolean) => {
+    setLowPerformance(enabled);
+    try {
+      window.localStorage.setItem('omc:low-performance', String(enabled));
+    } catch {
+      // 禁用存储时只保留当前会话的设置。
+    }
+  };
+  const reduced = useReducedMotion() || lowPerformance;
+  const [motionPreference, setPlaybackMotion] = useState(readPlaybackMotion);
+  const [qualityPreference, setLowArchiveQuality] = useState(readLowArchiveQuality);
+  const playbackMotion = !lowPerformance && motionPreference;
+  const lowArchiveQuality = lowPerformance || qualityPreference;
   const changePlaybackMotion = (enabled: boolean) => {
     savePlaybackMotion(enabled);
     setPlaybackMotion(enabled);
@@ -58,15 +75,15 @@ export function useWorkspaceScene({
   // 隐藏档案墙暂停入场时，仍允许其他页面的共享导航和播放器交互。
   const pageEntryPhase = page === 'archive' ? entryPhase : 'ready';
   const entering = pageEntryPhase !== 'ready' && pageEntryPhase !== 'failed';
-  const sceneInputs = useRef({ loadScene, reduced, lowArchiveQuality });
-  sceneInputs.current = { loadScene, reduced, lowArchiveQuality };
+  const sceneInputs = useRef({ loadScene, reduced, lowArchiveQuality, playbackMotion });
+  sceneInputs.current = { loadScene, reduced, lowArchiveQuality, playbackMotion };
   useLayoutEffect(() => {
     if (!sceneContainer.current) return;
     const host = mountArchiveScene(sceneContainer.current, {
       resetAudioBands: () => player.resetAudioBands?.(),
       readAudioBands: (now) =>
         player.readAudioBands?.(now) ?? { low: 0, mid: 0, high: 0, activity: 0 },
-      audioEnabled: readPlaybackMotion(),
+      audioEnabled: sceneInputs.current.playbackMotion,
       lowQuality: sceneInputs.current.lowArchiveQuality,
       entry: true,
       retry: attempt > 0,
@@ -106,6 +123,8 @@ export function useWorkspaceScene({
     retry,
     pageEntryPhase,
     entering,
+    lowPerformance,
+    changeLowPerformance,
     playbackMotion,
     changePlaybackMotion,
     lowArchiveQuality,

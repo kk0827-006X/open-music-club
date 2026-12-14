@@ -132,3 +132,46 @@ test('我的上传二级页面保留侧栏与草稿，支持窄屏、返回及�
   await expect(page).toHaveURL(/\/user\/uploads$/);
   await expect(entry).toBeFocused();
 });
+
+test('设置保留音质和弹幕过滤，低性能模式跨刷新且不覆盖原偏好', async ({ page }) => {
+  await mockWorkspace(page);
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'omc:player:danmaku',
+      JSON.stringify({ visible: true, blocked: ['voice'] }),
+    );
+    localStorage.setItem('omc:archive-low-quality', 'false');
+    localStorage.setItem('omc:playback-motion', 'true');
+  });
+  await page.reload();
+  const open = () => page.locator('[data-nav="settings"]').click();
+  const panel = page.locator('[data-settings-dialog]');
+  const toggle = (name) => panel.getByRole('switch', { name });
+  const mode = toggle('低性能模式');
+  const quality = toggle('降低三维档案墙画质');
+  const motion = toggle('播放动效');
+  const playback = panel.locator('[data-settings-category="playback"]');
+  const audio = panel.getByLabel('网易云默认音质');
+  await open();
+  await expect(panel.locator('[data-settings-category]')).toHaveCount(4);
+  await mode.click();
+  await expect(quality).toBeChecked();
+  await expect(motion).not.toBeChecked();
+  await expect(motion).toBeDisabled();
+  await playback.click();
+  await audio.selectOption('lossless');
+  await toggle('默认显示弹幕').click();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('omc:player:danmaku'))))
+    .toEqual({ visible: false, blocked: ['voice'] });
+  await page.reload();
+  await open();
+  await expect(mode).toBeChecked();
+  await mode.click();
+  await expect(quality).not.toBeChecked();
+  await expect(motion).toBeChecked();
+  await expect(motion).toBeEnabled();
+  await playback.click();
+  await expect(audio).toHaveValue('lossless');
+  await expect(toggle('默认显示弹幕')).not.toBeChecked();
+});

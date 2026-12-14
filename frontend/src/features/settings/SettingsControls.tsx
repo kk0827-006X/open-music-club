@@ -21,35 +21,23 @@ export function SettingsRow({
   );
 }
 
-export function PreviewToggle({ label }: { label: string }) {
-  return (
-    <button
-      type="button"
-      className="settings-switch"
-      role="switch"
-      aria-label={label}
-      aria-checked={false}
-      disabled
-    >
-      <span />
-    </button>
-  );
-}
-
 export function SettingsSwitch({
   label,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange?: (enabled: boolean) => void;
 }) {
   return (
     <SquishSwitch
       ariaLabel={label}
+      disabled={disabled}
       checked={checked}
-      onChange={onChange}
+      onChange={disabled ? undefined : onChange}
       width={64}
       height={32}
       radius={16}

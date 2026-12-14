@@ -125,7 +125,7 @@
   overflow-wrap: anywhere;
 }
 .settings-control select,
-.settings-control > button:not(.settings-switch) {
+.settings-control > button {
   padding: 8px 11px;
   border: 1px solid var(--hairline);
   background: transparent;
@@ -156,32 +156,10 @@
   color: var(--on-action);
   --button-hover-color: var(--on-action);
 }
+.settings-control [aria-disabled='true'],
 .settings-control :disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-.settings-switch {
-  width: 43px;
-  height: 24px;
-  padding: 3px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--color-surface-30);
-}
-.settings-switch span {
-  display: block;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-surface-31);
-}
-.settings-control input[type='range'] {
-  width: 140px;
-  accent-color: var(--amber);
-}
-.settings-pending {
-  color: var(--muted);
-  font-size: 0.65rem;
 }
 .settings-operations > footer {
   display: flex;
