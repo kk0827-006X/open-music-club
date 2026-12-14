@@ -11,7 +11,8 @@ import {
 import type { MusicActions, SearchItem } from '../../shared/music.ts';
 import { randomArchiveJump, type ArchiveNavigation } from '../../rhine/archive-loop.ts';
 import { ARCHIVE_START_ROW, archiveLayout, createArchiveLayout } from '../../rhine/data.ts';
-import type { mountArchiveScene } from '../../graphics/archive/scene-host.ts';
+import { ArchiveList } from './ArchiveLoading';
+import type { ArchiveFailure, mountArchiveScene } from '../../graphics/archive/scene-host.ts';
 import { albumTrack } from './tracks.ts';
 import { demoAlbums, fetchAlbumTracks, type DemoAlbum } from './album-data.ts';
 import type { LibraryAlbum, PersonalAlbum } from './personal-albums.ts';
@@ -26,6 +27,8 @@ export interface LibraryViewProps {
   onSelected(album: DemoAlbum): void;
   onModeChanged(mode: 'archive' | 'detail'): void;
   active: boolean;
+  fallback?: ArchiveFailure;
+  onRetry?(): void;
   initialIndex?: number;
   personalAlbums?: readonly PersonalAlbum[];
   searchAlbum?: SearchAlbumSelection;
@@ -84,16 +87,12 @@ export const LibraryView = forwardRef<LibraryViewHandle, LibraryViewProps>(
     const modeRef = useRef<'archive' | 'detail'>('archive');
     const sceneRef = useRef(scene);
     sceneRef.current = scene;
-    const actionsRef = useRef(actions);
-    actionsRef.current = actions;
     const onSelectedRef = useRef(props.onSelected);
     onSelectedRef.current = props.onSelected;
     const onModeChangedRef = useRef(props.onModeChanged);
     onModeChangedRef.current = props.onModeChanged;
     const loadPersonalTracks = useRef(props.loadPersonalTracks);
     loadPersonalTracks.current = props.loadPersonalTracks;
-    const detailAlbum = useRef(detailData);
-    detailAlbum.current = detailData;
     const detailRef = useRef<HTMLElement | null>(null);
     const detailHiddenRef = useRef(true);
     const detailIdleSinceRef = useRef(0);
@@ -358,31 +357,17 @@ export const LibraryView = forwardRef<LibraryViewHandle, LibraryViewProps>(
       const failed = sceneRef.current?.entryPhase === 'failed';
       element.style.setProperty('--detail-visibility', failed ? '1' : '0');
       element.style.setProperty('--detail-offset', failed ? '0px' : '18px');
-    }, [mode]);
+    }, [mode, props.fallback]);
 
-    const resolveDetailTrack = useCallback((trackId: string): SearchItem | null => {
-      const album = detailAlbum.current;
-      if (!album) return null;
-      const index = album.tracks.findIndex((track) => track.id === trackId);
-      const track = album.tracks[index];
-      return track && (!('playable' in track) || track.playable) ? albumTrack(album, index) : null;
-    }, []);
-
-    const playDetailTrack = useCallback(
-      (trackId: string) => {
-        const track = resolveDetailTrack(trackId);
-        if (track) void actionsRef.current.play(track).catch(() => undefined);
-      },
-      [resolveDetailTrack],
-    );
-
-    const enqueueDetailTrack = useCallback(
-      (trackId: string) => {
-        const track = resolveDetailTrack(trackId);
-        if (track) actionsRef.current.enqueue(track);
-      },
-      [resolveDetailTrack],
-    );
+    const handleTrack = (id: string, enqueue: boolean) => {
+      if (!detailData) return;
+      const index = detailData.tracks.findIndex((track) => track.id === id);
+      const track = detailData.tracks[index];
+      if (!track || ('playable' in track && !track.playable)) return;
+      const song = albumTrack(detailData, index);
+      if (enqueue) actions.enqueue(song);
+      else void actions.play(song).catch(() => undefined);
+    };
 
     useImperativeHandle(
       ref,
@@ -412,22 +397,37 @@ export const LibraryView = forwardRef<LibraryViewHandle, LibraryViewProps>(
     const record = layout.records.findIndex((item) => item.albumIndex === selectedIndex);
     return (
       <>
-        <ArchiveSwitcher
-          active={active}
-          albumCount={albums.length}
-          albumIndex={selectedIndex}
-          layout={layout}
-          selectedRecord={record}
-          navigate={navigate}
-          selectRecord={selectRecord}
-        />
-        <AlbumInformation
-          album={album}
-          index={selectedIndex}
-          visible={informationVisible && active}
-          active={active}
-          onOpen={openDetail}
-        />
+        {props.fallback ? (
+          <ArchiveList
+            albums={albums}
+            failure={props.fallback}
+            hidden={!active || mode === 'detail'}
+            onRetry={props.onRetry}
+            onOpen={(index) => {
+              selectRecord(layout.records.findIndex((item) => item.albumIndex === index));
+              openDetail();
+            }}
+          />
+        ) : (
+          <>
+            <ArchiveSwitcher
+              active={active}
+              albumCount={albums.length}
+              albumIndex={selectedIndex}
+              layout={layout}
+              selectedRecord={record}
+              navigate={navigate}
+              selectRecord={selectRecord}
+            />
+            <AlbumInformation
+              album={album}
+              index={selectedIndex}
+              visible={informationVisible && active}
+              active={active}
+              onOpen={openDetail}
+            />
+          </>
+        )}
         <section
           ref={detailRef}
           className="album-detail"
@@ -437,19 +437,17 @@ export const LibraryView = forwardRef<LibraryViewHandle, LibraryViewProps>(
           aria-hidden={detailInert ? 'true' : 'false'}
         >
           {detailData && (
-            <>
-              <AlbumDetail
-                album={detailData}
-                trackState={detailTrackState}
-                highlightTrackId={
-                  detailData.searchSource && !detailInert ? searchAlbum?.trackId : undefined
-                }
-                onClose={closeDetail}
-                onPlay={playDetailTrack}
-                onEnqueue={enqueueDetailTrack}
-                onPlayAll={props.onPlayAlbum}
-              />
-            </>
+            <AlbumDetail
+              album={detailData}
+              trackState={detailTrackState}
+              highlightTrackId={
+                detailData.searchSource && !detailInert ? searchAlbum?.trackId : undefined
+              }
+              onClose={closeDetail}
+              onPlay={(id) => handleTrack(id, false)}
+              onEnqueue={(id) => handleTrack(id, true)}
+              onPlayAll={props.onPlayAlbum}
+            />
           )}
         </section>
       </>

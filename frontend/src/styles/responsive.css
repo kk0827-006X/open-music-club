@@ -77,7 +77,11 @@
     padding: 0 8px;
     font-size: 0.61rem;
   }
-  .archive-nav button[data-nav='settings'],
+  .archive-nav button[data-nav='settings'] {
+    min-width: 36px;
+    justify-content: center;
+  }
+  .archive-nav button[data-nav='settings'] > span:not(.ui-icon),
   .archive-nav > i {
     display: none;
   }

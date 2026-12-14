@@ -226,7 +226,7 @@ export class ArchiveScene {
     });
     this.bindPointer();
   }
-  load(assetUrl = publicAsset('assets/archive-cassette.glb')) {
+  load(assetUrl: string | ArrayBuffer = publicAsset('assets/archive-cassette.glb')) {
     return this.runtime.assets.load(assetUrl);
   }
   setCatalog(layout: ArchiveLayout, covers: readonly (string | null)[], record: number) {

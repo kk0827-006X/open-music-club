@@ -123,6 +123,7 @@ it('真实 App 不把待 2FA 的密码登录当作授权，验证码和 Session 
         await clock.advance(1150);
         assert.equal(h.query('[data-login-form]'), null);
         assert.ok(h.query('[data-authorized-stage]'), '延迟完成后才显示真实授权动画组件');
+        assert.deepEqual(requests.slice(3), ['/assets/archive-cassette.glb'], '授权后才预取模型');
         assert.match(h.require('.sequence-session').textContent, /MEMBER SESSION VERIFIED/);
         await h.unmount();
         assert.equal(clock.count(1150), 0);
@@ -133,6 +134,7 @@ it('真实 App 不把待 2FA 的密码登录当作授权，验证码和 Session 
     {
       fetch: async (url) => {
         requests.push(url);
+        if (url === '/assets/archive-cassette.glb') return new Response('', { status: 404 });
         const body =
           url === '/api/security/csrf-token'
             ? { csrfToken: 'synthetic-csrf' }

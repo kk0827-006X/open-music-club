@@ -45,11 +45,15 @@ export class ArchiveSceneAssets {
   labelTexture?: THREE.CanvasTexture;
   labelMark = new Image();
   constructor(private readonly context: SceneAssetsContext) {}
-  async load(assetUrl = publicAsset('assets/archive-cassette.glb')) {
+  async load(assetUrl: string | ArrayBuffer = publicAsset('assets/archive-cassette.glb')) {
     this.labelMark.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(labelMarkSvg)}`;
     await this.labelMark.decode();
     if (this.context.isDisposed()) return;
-    const gltf = await new GLTFLoader().loadAsync(assetUrl);
+    const loader = new GLTFLoader();
+    const gltf =
+      typeof assetUrl === 'string'
+        ? await loader.loadAsync(assetUrl)
+        : await loader.parseAsync(assetUrl, '');
     if (this.context.isDisposed()) {
       disposeThreeTree(gltf.scene);
       return;

@@ -1,10 +1,12 @@
 const KEY = 'omc:archive-low-quality';
 
 export function readLowArchiveQuality() {
+  const compact = typeof window !== 'undefined' && window.innerWidth <= 900;
   try {
-    return window.localStorage.getItem(KEY) === 'true';
+    const value = window.localStorage.getItem(KEY);
+    return value === 'true' || (value !== 'false' && compact);
   } catch {
-    return false;
+    return compact;
   }
 }
 

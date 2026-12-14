@@ -5,7 +5,12 @@ import {
 } from '../../features/settings/archive-quality';
 import { readPlaybackMotion, savePlaybackMotion } from '../../features/settings/playback-motion';
 import { demoAlbums } from '../../features/music-library/album-data.ts';
-import { mountArchiveScene, type ArchiveEntryPhase } from '../../graphics/archive/scene-host.ts';
+import {
+  mountArchiveScene,
+  type ArchiveEntryPhase,
+  type ArchiveLoadStage,
+  type ArchiveFailure,
+} from '../../graphics/archive/scene-host.ts';
 import { useReducedMotion } from '../../shared/react/hooks.ts';
 import type { WorkspaceProps, WorkspaceRefs, WorkspaceScene } from '../types.ts';
 import type { WorkspacePage } from '../routes.ts';
@@ -39,6 +44,15 @@ export function useWorkspaceScene({
   };
   const [scene, setScene] = useState<WorkspaceScene | null>(null);
   const [entryPhase, setEntryPhase] = useState<ArchiveEntryPhase>('loading');
+  const [loadStage, setLoadStage] = useState<ArchiveLoadStage>('download');
+  const [failure, setFailure] = useState<ArchiveFailure>();
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setFailure(undefined);
+    setLoadStage('download');
+    setEntryPhase('loading');
+    setAttempt((previous) => previous + 1);
+  };
   // 隐藏档案墙暂停入场时，仍允许其他页面的共享导航和播放器交互。
   const pageEntryPhase = page === 'archive' ? entryPhase : 'ready';
   const entering = pageEntryPhase !== 'ready' && pageEntryPhase !== 'failed';
@@ -53,6 +67,9 @@ export function useWorkspaceScene({
       audioEnabled: readPlaybackMotion(),
       lowQuality: sceneInputs.current.lowArchiveQuality,
       entry: true,
+      retry: attempt > 0,
+      onLoadStage: setLoadStage,
+      onFailure: setFailure,
       onEntryPhase: setEntryPhase,
       reduced: sceneInputs.current.reduced,
       initialRecord: 16,
@@ -64,7 +81,7 @@ export function useWorkspaceScene({
     });
     setScene(host);
     return () => host.destroy();
-  }, [loadScene, player, sceneContainer, library]);
+  }, [loadScene, player, sceneContainer, library, attempt]);
   useEffect(() => {
     scene?.setVisible(page === 'archive' && !expanded && !settingsOpen);
   }, [scene, page, expanded, settingsOpen]);
@@ -80,6 +97,9 @@ export function useWorkspaceScene({
   return {
     scene,
     entryPhase,
+    loadStage,
+    failure,
+    retry,
     pageEntryPhase,
     entering,
     playbackMotion,

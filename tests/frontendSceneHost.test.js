@@ -346,3 +346,44 @@ it('GPU 预热完成之前不启动入场计时，不创建额外渲染循环', 
     assert.equal(h.samples.at(-1).cinematic.time, 21.9, '预热耗时不占用入场时间');
   });
 });
+
+it('预热超时释放三维资源，迟到的结果和减少动态效果不能复活场景', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withEntryHost(async (h) => {
+    let resolve,
+      disposed = 0;
+    h.scene.prepareEntry = () =>
+      new Promise((done) => {
+        resolve = done;
+      });
+    h.scene.dispose = () => disposed++;
+    await tick();
+    t.mock.timers.tick(25000);
+    assert.equal(h.host.entryPhase, 'failed');
+    assert.equal(disposed, 1);
+    resolve();
+    await tick();
+    h.host.setReduced(true);
+    assert.equal(h.host.entryPhase, 'failed');
+    assert.equal(h.pendingFrames(), 0);
+    assert.equal(h.host.ready, false);
+    h.host.destroy();
+    assert.equal(disposed, 1);
+  });
+});
+
+it('跳过入场保留三维，后续绘制失败立即切换列表且取消动画', async () => {
+  await withEntryHost(async (h) => {
+    await tick();
+    h.host.skipEntry();
+    assert.equal(h.host.ready, true);
+    assert.deepEqual(h.finishes, [true]);
+    h.scene.update = () => {
+      throw new Error('内部渲染细节');
+    };
+    h.frame(100);
+    assert.equal(h.host.entryPhase, 'failed');
+    assert.doesNotMatch(h.container.textContent, /内部渲染细节/);
+    assert.equal(h.pendingFrames(), 0);
+  });
+});

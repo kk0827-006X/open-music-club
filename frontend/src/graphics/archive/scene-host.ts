@@ -3,10 +3,13 @@ import type { ArchiveCell, ArchiveNavigation } from '../../rhine/archive-loop.ts
 import type { ArchiveLayout } from '../../rhine/data.ts';
 import { qualityPresets, type RenderQuality } from '../../rhine/render-quality.ts';
 import { getThemeState, subscribeTheme } from '../../shared/theme.ts';
+import { ModelError, takeArchiveModel, type ModelFailure } from './model-download';
+export type ArchiveLoadStage = 'download' | 'module' | 'renderer' | 'parse' | 'warmup';
+export type ArchiveFailure = ModelFailure | ArchiveLoadStage | 'context' | 'manual' | 'timeout';
 export type ArchiveEntryPhase = 'loading' | 'entering' | 'settling' | 'ready' | 'failed';
 export interface ArchiveSceneController {
   setAudioBands?(bands?: MusicBands): void;
-  load(): Promise<void>;
+  load(model?: ArrayBuffer): Promise<void>;
   setReduced(reduced: boolean): void;
   setQuality?(quality: RenderQuality): void;
   setTheme?(dark: boolean, immediate?: boolean): void;
@@ -38,6 +41,9 @@ export function mountArchiveScene(
     readAudioBands?(now: number): MusicBands;
     resetAudioBands?(): void;
     entry?: boolean;
+    retry?: boolean;
+    onLoadStage?(stage: ArchiveLoadStage): void;
+    onFailure?(reason: ArchiveFailure): void;
     onEntryPhase?(phase: ArchiveEntryPhase): void;
     reduced: boolean;
     initialRecord: number;
@@ -89,7 +95,48 @@ export function mountArchiveScene(
     lastFrame = null;
     options.resetAudioBands?.();
   };
+  const startup = new AbortController();
+  let stage: ArchiveLoadStage = 'download';
+  const report = (next: ArchiveLoadStage) => {
+    if (startup.signal.aborted) return;
+    stage = next;
+    options.onLoadStage?.(next);
+  };
+  const deadline = setTimeout(() => fail('timeout'), 25000);
+  const release = () => {
+    clearTimeout(deadline);
+    startup.abort();
+    stop();
+    ready = loaded = false;
+    const old = scene;
+    scene = null;
+    container.removeEventListener?.('webglcontextlost', contextLost, true);
+    try {
+      old?.dispose();
+    } catch {
+      // 上下文丢失时驱动也可能拒绝释放操作，仍须恢复界面。
+    } finally {
+      // 渲染器构造中途失败也可能已插入画布。
+      container.replaceChildren?.();
+    }
+  };
+  function fail(reason: ArchiveFailure) {
+    if (disposed || startup.signal.aborted) return;
+    release();
+    changePhase('failed');
+    if (options.onFailure) options.onFailure(reason);
+    else container.textContent = '三维档案墙暂时无法加载，请刷新页面重试。';
+  }
+  const contextLost = () => fail('context');
+  container.addEventListener?.('webglcontextlost', contextLost, true);
   const animate = (now: number) => {
+    try {
+      updateFrame(now);
+    } catch {
+      fail('renderer');
+    }
+  };
+  const updateFrame = (now: number) => {
     frame = 0;
     if (disposed || !visible || document.hidden || !ready || !scene) return;
     const delta = lastFrame === null ? 0 : Math.max(0, (now - lastFrame) / 1000);
@@ -140,57 +187,76 @@ export function mountArchiveScene(
   const unsubscribeTheme = subscribeTheme(applyTheme);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', visibility);
-  const load =
-    options.loadScene ??
-    (async () => {
-      const { ArchiveScene } = await import('../../rhine/scene.ts');
-      return new ArchiveScene(container, undefined, undefined, undefined, options.covers);
-    });
-  void load()
-    .then(async (next) => {
-      if (disposed) {
-        next.dispose();
-        return;
-      }
-      scene = next;
-      next.onCoverUpdate = wake;
-      next.setReduced(reduced);
-      if (catalog) next.setCatalog?.(...catalog);
-      await next.load();
-      if (disposed) return;
-      loaded = true;
-      if (lowQuality) next.setQuality?.(qualityPresets.performance);
-      next.select(catalog?.[2] ?? options.initialRecord);
-      next.resize();
-      if (options.entry && !reduced) await next.prepareEntry?.();
-      if (disposed) return;
-      ready = true;
-      if (options.entry && !reduced && !skipped) {
-        next.setMode('hidden');
-        changePhase('entering');
-      } else {
-        if (options.entry && next.finishOpening) next.finishOpening(true);
-        else next.setMode('archive');
-        changePhase('ready');
-      }
-      applyTheme();
-      next.onSelect = (index, cell) => {
-        if (phase === 'ready' && visible) options.onSelect(index, cell);
-      };
-      next.onNavigate = (axis, direction) => {
-        if (phase === 'ready' && visible) options.onNavigate(axis, direction);
-      };
-      wake();
-    })
-    .catch(() => {
-      scene?.dispose();
-      scene = null;
-      changePhase('failed');
-      if (!disposed) container.textContent = '三维档案墙暂时无法加载，请刷新页面重试。';
-    });
+  // 给浏览器留出绘制进度和响应触摸的机会，避免把模型解析与着色器预热挤进同一任务。
+  const yieldToUI = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const initialize = async () => {
+    let next: ArchiveSceneController;
+    let model: ArrayBuffer | undefined;
+    if (options.loadScene) {
+      next = await options.loadScene();
+    } else {
+      // 模型与场景代码并行下载，收到完整 GLB 后才分配 GPU 资源。
+      const [module, data] = await Promise.all([
+        import('../../rhine/scene.ts').catch(() => {
+          report('module');
+          throw new Error('场景模块加载失败');
+        }),
+        takeArchiveModel(startup.signal, options.retry).then((data) => {
+          report('module');
+          return data;
+        }),
+      ]);
+      if (startup.signal.aborted) return;
+      model = data;
+      report('renderer');
+      await yieldToUI();
+      if (startup.signal.aborted) return;
+      next = new module.ArchiveScene(container, undefined, undefined, undefined, options.covers);
+    }
+    if (startup.signal.aborted) {
+      next.dispose();
+      return;
+    }
+    scene = next;
+    next.onCoverUpdate = wake;
+    next.setReduced(reduced);
+    if (catalog) next.setCatalog?.(...catalog);
+    report('parse');
+    await next.load(model);
+    model = undefined;
+    if (startup.signal.aborted) return;
+    report('warmup');
+    if (!options.loadScene) await yieldToUI();
+    if (startup.signal.aborted) return;
+    loaded = true;
+    if (lowQuality) next.setQuality?.(qualityPresets.performance);
+    next.select(catalog?.[2] ?? options.initialRecord);
+    next.resize();
+    if (options.entry && !reduced) await next.prepareEntry?.();
+    if (startup.signal.aborted) return;
+    clearTimeout(deadline);
+    ready = true;
+    if (options.entry && !reduced && !skipped) {
+      next.setMode('hidden');
+      changePhase('entering');
+    } else {
+      if (options.entry && next.finishOpening) next.finishOpening(true);
+      else next.setMode('archive');
+      changePhase('ready');
+    }
+    applyTheme();
+    next.onSelect = (index, cell) => {
+      if (phase === 'ready' && visible) options.onSelect(index, cell);
+    };
+    next.onNavigate = (axis, direction) => {
+      if (phase === 'ready' && visible) options.onNavigate(axis, direction);
+    };
+    wake();
+  };
+  void initialize().catch((error) => fail(error instanceof ModelError ? error.reason : stage));
   const skipEntry = () => {
     skipped = true;
-    if (disposed || phase === 'ready') return;
+    if (disposed || phase === 'ready' || phase === 'failed') return;
     if (!ready || !scene) {
       changePhase('ready');
       return;
@@ -203,6 +269,8 @@ export function mountArchiveScene(
     wake();
   };
   return {
+    useList: () => fail('manual'),
+    skipEntry,
     setAudioEnabled(enabled: boolean) {
       audioEnabled = enabled;
       options.resetAudioBands?.();
@@ -227,6 +295,7 @@ export function mountArchiveScene(
     },
     wake,
     setReduced(value: boolean) {
+      if (reduced === value) return;
       reduced = value;
       if (value) options.resetAudioBands?.();
       scene?.setReduced(value);
@@ -256,9 +325,7 @@ export function mountArchiveScene(
     destroy() {
       if (disposed) return;
       disposed = true;
-      stop();
-      scene?.dispose();
-      scene = null;
+      if (!startup.signal.aborted) release();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', visibility);
       unsubscribeTheme();

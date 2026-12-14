@@ -90,3 +90,45 @@ test('三维档案墙使用原始画质开场，拖动切到流畅画质并在�
   await expect(canvas).toHaveJSProperty('width', original.width);
   expect(errors).toEqual([]);
 });
+
+test('手机真实 WebGL 使用一次 GLB 下载、流畅画质，丢失上下文自动切到列表', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let requests = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/archive-cassette.glb')) requests++;
+  });
+  await mockWorkspace(page);
+  const host = page.locator('[data-three-scene]');
+  await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-entry-phase', 'ready', {
+    timeout: 45000,
+  });
+  await expect(host.locator('canvas')).toBeVisible();
+  expect(await host.evaluate((el) => JSON.parse(el.dataset.renderQuality))).toMatchObject({
+    shadows: 1024,
+    aoSamples: 0,
+    depthOfField: 0,
+    transmission: 0.5,
+  });
+  expect(requests).toBe(1);
+  await host
+    .locator('canvas')
+    .evaluate((canvas) =>
+      canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(),
+    );
+  await expect(page.locator('.archive-list')).toContainText('三维渲染已中断');
+  await expect(host.locator('canvas')).toHaveCount(0);
+});
+
+test('手机浏览器无法创建 WebGL 2 时仍可直接使用音乐库', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+      return name === 'webgl2' ? null : original.call(this, name, ...args);
+    };
+  });
+  await mockWorkspace(page);
+  await expect(page.locator('.archive-list')).toContainText('三维渲染不可用');
+  await expect(page.locator('.archive-list li button').first()).toBeEnabled();
+  await expect(page.locator('[data-nav="settings"]')).toBeInViewport();
+});

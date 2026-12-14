@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { SongSearchPanel } from '../features/search/SongSearchPanel';
 import { GooeySearch } from '../shared/react/aceternity/GooeySearch';
+import { ArchiveProgress } from '../features/music-library/ArchiveLoading';
 import { LibraryView } from '../features/music-library/LibraryView.tsx';
 import type { DemoAlbum } from '../features/music-library/album-data.ts';
 import { albumTrack } from '../features/music-library/tracks.ts';
@@ -114,6 +115,7 @@ export function WorkspaceView({
       data-album-archive
       data-view={page}
       data-entry-phase={pageEntryPhase}
+      data-archive-list={entryPhase === 'failed' || undefined}
       data-layout={entering ? 'opening' : undefined}
       onErrorCapture={(event) => {
         const image = event.target;
@@ -126,11 +128,11 @@ export function WorkspaceView({
     >
       <Brand statistics />
       {entering && (
-        <div className="archive-entry-overlay" data-archive-entry>
-          <span className="sr-only" role="status">
-            {entryPhase === 'loading' ? '正在加载音乐档案' : '正在进入音乐档案'}
-          </span>
-        </div>
+        <ArchiveProgress
+          phase={entryPhase}
+          stage={archiveScene.loadStage}
+          onSkip={entryPhase === 'loading' ? scene?.useList : scene?.skipEntry}
+        />
       )}
       <nav
         className="archive-nav"
@@ -155,6 +157,7 @@ export function WorkspaceView({
               key={id}
               type="button"
               data-nav={id}
+              aria-label={label}
               aria-current={page === (id === 'library' ? 'archive' : id) ? 'page' : undefined}
               onClick={() => show(id === 'library' ? 'archive' : id)}
             >
@@ -167,6 +170,7 @@ export function WorkspaceView({
         <button
           type="button"
           data-nav="settings"
+          aria-label="设置"
           onClick={(event) => {
             playerCommands.closeQueue();
             settings.current?.show(event.currentTarget);
@@ -181,7 +185,7 @@ export function WorkspaceView({
         data-wave-field
         tabIndex={0}
         aria-label="三维专辑档案选择"
-        inert={page !== 'archive' || entering}
+        inert={page !== 'archive' || entering || entryPhase === 'failed'}
       >
         <div ref={sceneContainer} className="archive-three-scene" data-three-scene />
       </section>
@@ -194,6 +198,8 @@ export function WorkspaceView({
         onModeChanged={() => undefined}
         active={page === 'archive' && !entering}
         initialIndex={initialIndex}
+        fallback={archiveScene.failure}
+        onRetry={archiveScene.retry}
         personalAlbums={albums}
         searchAlbum={searchAlbum}
         recentPlaybackRevision={recentPlaybackRevision}

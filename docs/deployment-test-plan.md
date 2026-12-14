@@ -169,7 +169,7 @@ ENABLE_GENERAL_UNBLOCK=false
 - 只上传同一发布 SHA 构建的 `frontend/dist` 完整内容；不上传 `.env`、源码仓库、数据库或用户文件。
 - 为 `webkk.xyz` 签发公开可信证书，启用自动续期和续期后校验/reload。HTTP 仅做 HTTPS 308 跳转或 ACME 挑战，不提供明文业务页面；拒绝无关 Host。
 - 前端入口、`theme-init.js`、`theme.css` 要及时重新验证；不要一年缓存非 hash 文件。带 hash 的 JS/CSS 才使用长缓存/immutable，并保留上版 hash 文件，避免老页面懒加载新视图时 404。
-- 当前产物约 5.8 MiB，其中 `assets/archive-cassette.glb` 约 4.1 MiB，**该模型文件名不带 hash**。即使在 assets 目录也不该整目录统一一年 immutable；先用短缓存/ETag。
+- 核对 `assets/archive-cassette.glb` 随当前构建完整发布。**该模型文件名不带 hash**，使用短缓存或 ETag。验收时对比公网 GET 解压后的文件与该次构建的 SHA-256，确认文件以 `glTF` 开头，缺失资源返回 404，不能用 HTML 入口代替。登录进入音乐库时检查单次模型请求，另测模型不可用时的二维列表及恢复后重试。
 - `/api` 不设置共享缓存；保留上游认证/私有缓存头，不能缓存 `Set-Cookie` 或按忽略 Cookie 的键缓存 JSON。
 
 推荐海外 `releases/<SHA>` + `current` 布局；带 hash 的 JS/CSS 可以单独放只读 `shared/assets`，以相同 URL 保留最近两版/试运行周期的文件。仅以经过核对的 hash 规则指向该目录；非 hash 的模型和主题文件仍从当前 release 提供，不与后端 shared 数据目录混用。

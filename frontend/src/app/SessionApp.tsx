@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { cancelPreload, preloadArchiveModel } from '../graphics/archive/model-download';
 import { Link } from 'react-router';
 import { EntryPage } from '../features/auth/EntryPage.tsx';
 import { LoginPage } from '../features/auth/LoginPage.tsx';
@@ -24,6 +26,11 @@ export function SessionApp({ api }: { api?: AppServices }) {
     completeAuthorization,
     navigatePage,
   } = useAuthMachine(api);
+  useEffect(() => {
+    if (stage === 'authorized' && !adminRoute) preloadArchiveModel();
+    else if (stage !== 'workspace' || adminRoute) cancelPreload();
+  }, [stage, adminRoute]);
+  useEffect(() => cancelPreload, []);
   if (!knownRoute) return <NotFound />;
   if (stage === 'restoring')
     return (
