@@ -218,7 +218,18 @@ export function WorkspaceView({
                 }
                 renderUpload={(props) => <UploadMusicForm {...props} />}
                 renderAvatar={(active, onDialogChange) => (
-                  <AvatarStudio active={active} onDialogChange={onDialogChange} />
+                  <AvatarStudio
+                    active={active}
+                    onDialogChange={onDialogChange}
+                    song={{
+                      player,
+                      read: async (...args) => {
+                        const { readSongSamples } =
+                          await import('../features/player/lab/source.ts');
+                        return readSongSamples(...args);
+                      },
+                    }}
+                  />
                 )}
                 choosePlaylist={(track) => {
                   void playerCommands.choosePlaylist(track);

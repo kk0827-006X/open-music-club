@@ -120,3 +120,53 @@ test('自动切歌时取消上一首的分析，迟到的错误不影响新档�
   await expect(lab.getByRole('alert')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('音乐换装取消旧歌曲分析，使用新歌生成预览且不打断播放', async ({ page }) => {
+  const errors = await setup(
+    page,
+    [1, 3].map((id) => ({
+      source: 'local',
+      sourceId: String(id),
+      trackKey: 'local:' + id,
+      title: '迁移曲目 ' + id,
+      artists: [{ name: '隔离测试歌手' }],
+      album: { name: '隔离专辑' },
+      durationMs: 60000,
+      coverUrl: null,
+      playable: true,
+    })),
+  );
+  await page.locator('[data-user-tab="avatar"]').click();
+  await page.locator('[data-avatar-tab="auto"]').click();
+  const button = page.getByRole('button', { name: '用当前歌曲生成穿搭' });
+  const studio = page.locator('[data-avatar-studio]');
+  let release;
+  const hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/local/music/1/stream', async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.fallback();
+    await hold;
+    await route.fulfill({ status: 403 });
+  });
+  const pending = page.waitForRequest(
+    (r) => r.resourceType() === 'fetch' && r.url().endsWith('/api/local/music/1/stream'),
+  );
+  try {
+    await button.click();
+    const first = await pending;
+    await page.evaluate(() => window.__migrationAudios[0].dispatchEvent(new Event('ended')));
+    await expect.poll(() => first.failure()?.errorText).toContain('ABORTED');
+  } finally {
+    release();
+  }
+  await expect(studio.locator('.recent-row')).toHaveCount(0);
+  await button.click();
+  await expect(studio.locator('[role="status"].auto-caption')).toContainText('迁移曲目 3');
+  await expect(studio.locator('.recent-row')).toHaveCount(1);
+  await expect(studio.locator('[role="alert"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__migrationAudios.map((audio) => audio.paused))).toEqual([
+    false,
+  ]);
+  expect(errors).toEqual([]);
+});

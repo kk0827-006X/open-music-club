@@ -7,7 +7,8 @@ import { AvatarAutoView, type RecentOutfit } from './AvatarAutoView.tsx';
 import { AvatarSaveDialog } from './AvatarSaveDialog.tsx';
 import { OutfitLibrary } from './OutfitLibrary.tsx';
 import { useAvatarStudio } from './use-avatar-studio.ts';
-import { catalog, slots, randomOutfit, type Slot } from './model.ts';
+import { applyMusicOutfit, useSongOutfit, type SongInput } from './music/use-song-outfit.ts';
+import { catalog, slots, randomOutfit, type AvatarConfig, type Slot } from './model.ts';
 
 type Tab = 'manual' | 'auto' | 'saved';
 const views = {
@@ -19,7 +20,7 @@ const views = {
   auto: {
     title: '自动换装',
     english: 'Auto Styling',
-    sub: '挑一个风格预设，一键随机组合出整套协调搭配',
+    sub: '选择风格预设，或跟随播放器当前歌曲生成搭配',
   },
   saved: {
     title: '我的形象',
@@ -29,8 +30,10 @@ const views = {
 
 function AvatarWorkroom({
   studio,
+  song,
   onDialogChange,
 }: {
+  song?: SongInput;
   studio: ReturnType<typeof useAvatarStudio>;
   onDialogChange?: (open: boolean) => void;
 }) {
@@ -44,8 +47,14 @@ function AvatarWorkroom({
   const serial = useRef(0);
   const { session, config, setConfig, name, setName, busy, notice, feedbackError } = studio;
   const theme = catalog.themes.find((item) => item.id === config.theme)!;
+  const [musicLabel, setMusicLabel] = useState('');
+  const music = useSongOutfit(song, ({ avatar, label }, title) => {
+    const next = applyMusicOutfit(config, avatar, locks, keepTheme);
+    setMusicLabel(label);
+    remember(next, label, '《' + title + '》 · ' + label + '风格');
+  });
   function defaultName() {
-    return `${catalog.presets.find((item) => item.id === preset)!.name} · ${theme.name}`;
+    return `${musicLabel || catalog.presets.find((item) => item.id === preset)!.name} · ${theme.name}`;
   }
   function openSave() {
     setName(defaultName());
@@ -54,12 +63,18 @@ function AvatarWorkroom({
   function roll(id: string) {
     const next = randomOutfit(config, id, locks, keepTheme);
     const label = catalog.presets.find((item) => item.id === id)?.name ?? '完全随机';
-    setConfig(next);
-    setCaption(
+    setMusicLabel('');
+    remember(
+      next,
+      label,
       id === 'random'
         ? '完全随机 — 可能很怪，但偶尔会惊喜'
         : `${label} · ${catalog.themes.find((item) => item.id === next.theme)!.name}主题 — 不满意就再摇一次`,
     );
+  }
+  function remember(next: AvatarConfig, label: string, description: string) {
+    setConfig(next);
+    setCaption(description);
     setRecent((previous) =>
       [
         {
@@ -105,7 +120,10 @@ function AvatarWorkroom({
                 data-avatar-tab={value}
                 aria-current={tab === value ? 'page' : undefined}
                 disabled={busy}
-                onClick={() => setTab(value)}
+                onClick={() => {
+                  music.cancel();
+                  setTab(value);
+                }}
               >
                 <span className="nav-ico" aria-hidden="true">
                   <svg
@@ -155,7 +173,7 @@ function AvatarWorkroom({
                 <button
                   className="btn btn--primary avatar-save-open"
                   type="button"
-                  disabled={busy || session!.outfits.length >= 50}
+                  disabled={busy || music.pending || session!.outfits.length >= 50}
                   onClick={openSave}
                 >
                   保存形象
@@ -173,6 +191,7 @@ function AvatarWorkroom({
           )}
           {tab === 'auto' && (
             <AvatarAutoView
+              music={music}
               config={config}
               disabled={busy}
               preset={preset}
@@ -193,7 +212,11 @@ function AvatarWorkroom({
               }
               onKeepTheme={setKeepTheme}
               onRoll={roll}
-              onApply={setConfig}
+              onApply={(item) => {
+                setConfig(item.config);
+                setMusicLabel(item.label);
+                setCaption(item.label + ' · 已套用最近方案');
+              }}
             />
           )}
           {tab === 'saved' && (
@@ -248,8 +271,10 @@ function AvatarWorkroom({
 export function AvatarStudio({
   active,
   client,
+  song,
   onDialogChange,
 }: {
+  song?: SongInput;
   active: boolean;
   client?: ReturnType<typeof createAvatarClient>;
   onDialogChange?: (open: boolean) => void;
@@ -262,6 +287,7 @@ export function AvatarStudio({
       <AvatarWorkroom
         key={studio.session.context}
         studio={studio}
+        song={song}
         onDialogChange={onDialogChange}
       />
     );

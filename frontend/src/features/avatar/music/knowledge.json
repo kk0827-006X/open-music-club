@@ -1,0 +1,708 @@
+{
+  "featureOrder": [
+    "bpm",
+    "energy",
+    "dynamics",
+    "mode",
+    "lowRatio",
+    "brightness",
+    "flatness",
+    "onsetDensity"
+  ],
+  "styles": [
+    { "id": "pop", "name": "流行" },
+    { "id": "folk", "name": "民谣" },
+    { "id": "rock", "name": "摇滚" },
+    { "id": "electronic", "name": "电子" },
+    { "id": "jazz", "name": "爵士" },
+    { "id": "classical", "name": "古典" },
+    { "id": "hiphop", "name": "说唱" },
+    { "id": "rnb", "name": "R&B" },
+    { "id": "lofi", "name": "Lo-fi" },
+    { "id": "citypop", "name": "城市流行" },
+    { "id": "ambient", "name": "氛围" },
+    { "id": "metal", "name": "金属" }
+  ],
+  "entries": [
+    {
+      "id": "pop-1",
+      "style": "pop",
+      "name": "流行",
+      "features": [0.593, 0.563, 0.318, 0.966, 0.476, 0.581, 0.247, 0.597],
+      "avatar": {
+        "theme": "moss",
+        "skin": "medium",
+        "hair": "ink",
+        "body": "body-steve",
+        "top": "top-tshirt",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "节奏规整、响度均衡，主歌副歌对比明显，是最典型的流行歌形态"
+    },
+    {
+      "id": "pop-2",
+      "style": "pop",
+      "name": "流行",
+      "features": [0.532, 0.594, 0.375, 0.98, 0.528, 0.597, 0.255, 0.569],
+      "avatar": {
+        "theme": "moss",
+        "skin": "medium",
+        "hair": "ink",
+        "body": "body-steve",
+        "top": "top-shirt",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "节奏规整、响度均衡，主歌副歌对比明显，是最典型的流行歌形态"
+    },
+    {
+      "id": "pop-3",
+      "style": "pop",
+      "name": "流行",
+      "features": [0.555, 0.667, 0.407, 0.98, 0.513, 0.65, 0.307, 0.56],
+      "avatar": {
+        "theme": "moss",
+        "skin": "medium",
+        "hair": "ink",
+        "body": "body-alex",
+        "top": "top-navy",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "节奏规整、响度均衡，主歌副歌对比明显，是最典型的流行歌形态"
+    },
+    {
+      "id": "pop-4",
+      "style": "pop",
+      "name": "流行",
+      "features": [0.573, 0.639, 0.354, 0.955, 0.514, 0.55, 0.256, 0.511],
+      "avatar": {
+        "theme": "moss",
+        "skin": "medium",
+        "hair": "ink",
+        "body": "body-villager",
+        "top": "top-tshirt",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "节奏规整、响度均衡，主歌副歌对比明显，是最典型的流行歌形态"
+    },
+    {
+      "id": "folk-1",
+      "style": "folk",
+      "name": "民谣",
+      "features": [0.304, 0.358, 0.576, 0.856, 0.26, 0.429, 0.399, 0.388],
+      "avatar": {
+        "theme": "camel",
+        "skin": "light",
+        "hair": "brown",
+        "body": "body-alex",
+        "top": "top-sweater",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-boot",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中低速度、低频薄、动态宽，像一把木吉他和一段叙述"
+    },
+    {
+      "id": "folk-2",
+      "style": "folk",
+      "name": "民谣",
+      "features": [0.408, 0.332, 0.532, 0.82, 0.286, 0.477, 0.437, 0.362],
+      "avatar": {
+        "theme": "camel",
+        "skin": "light",
+        "hair": "brown",
+        "body": "body-alex",
+        "top": "top-shirt",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-boot",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中低速度、低频薄、动态宽，像一把木吉他和一段叙述"
+    },
+    {
+      "id": "folk-3",
+      "style": "folk",
+      "name": "民谣",
+      "features": [0.373, 0.349, 0.531, 0.856, 0.356, 0.392, 0.436, 0.313],
+      "avatar": {
+        "theme": "camel",
+        "skin": "light",
+        "hair": "brown",
+        "body": "body-villager",
+        "top": "top-vest",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-boot",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中低速度、低频薄、动态宽，像一把木吉他和一段叙述"
+    },
+    {
+      "id": "folk-4",
+      "style": "folk",
+      "name": "民谣",
+      "features": [0.342, 0.37, 0.541, 0.879, 0.268, 0.424, 0.474, 0.311],
+      "avatar": {
+        "theme": "camel",
+        "skin": "light",
+        "hair": "brown",
+        "body": "body-enderman",
+        "top": "top-sweater",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-boot",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中低速度、低频薄、动态宽，像一把木吉他和一段叙述"
+    },
+    {
+      "id": "rock-1",
+      "style": "rock",
+      "name": "摇滚",
+      "features": [0.743, 0.873, 0.461, 0.21, 0.601, 0.735, 0.562, 0.651],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-enderman",
+        "top": "top-jacket",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频厚、能量高、亮度偏亮，失真带来的宽频能量很典型"
+    },
+    {
+      "id": "rock-2",
+      "style": "rock",
+      "name": "摇滚",
+      "features": [0.733, 0.876, 0.463, 0.199, 0.574, 0.702, 0.644, 0.685],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-alex",
+        "top": "top-leather",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频厚、能量高、亮度偏亮，失真带来的宽频能量很典型"
+    },
+    {
+      "id": "rock-3",
+      "style": "rock",
+      "name": "摇滚",
+      "features": [0.659, 0.873, 0.559, 0.199, 0.636, 0.712, 0.657, 0.65],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-villager",
+        "top": "top-navy",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频厚、能量高、亮度偏亮，失真带来的宽频能量很典型"
+    },
+    {
+      "id": "rock-4",
+      "style": "rock",
+      "name": "摇滚",
+      "features": [0.707, 0.807, 0.468, 0.149, 0.597, 0.742, 0.593, 0.705],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-enderman",
+        "top": "top-jacket",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频厚、能量高、亮度偏亮，失真带来的宽频能量很典型"
+    },
+    {
+      "id": "electronic-1",
+      "style": "electronic",
+      "name": "电子",
+      "features": [0.841, 0.744, 0.279, 0.437, 0.77, 0.819, 0.664, 0.84],
+      "avatar": {
+        "theme": "mist",
+        "skin": "light",
+        "hair": "smoke",
+        "body": "body-alex",
+        "top": "top-hoodie",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度偏快、低频扎实、频谱平坦（合成器噪声感），动态被压缩"
+    },
+    {
+      "id": "electronic-2",
+      "style": "electronic",
+      "name": "电子",
+      "features": [0.753, 0.741, 0.336, 0.427, 0.802, 0.836, 0.739, 0.843],
+      "avatar": {
+        "theme": "mist",
+        "skin": "light",
+        "hair": "smoke",
+        "body": "body-enderman",
+        "top": "top-sweat",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度偏快、低频扎实、频谱平坦（合成器噪声感），动态被压缩"
+    },
+    {
+      "id": "electronic-3",
+      "style": "electronic",
+      "name": "电子",
+      "features": [0.834, 0.79, 0.269, 0.494, 0.735, 0.82, 0.694, 0.814],
+      "avatar": {
+        "theme": "mist",
+        "skin": "light",
+        "hair": "smoke",
+        "body": "body-steve",
+        "top": "top-navy",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度偏快、低频扎实、频谱平坦（合成器噪声感），动态被压缩"
+    },
+    {
+      "id": "electronic-4",
+      "style": "electronic",
+      "name": "电子",
+      "features": [0.791, 0.842, 0.331, 0.466, 0.752, 0.753, 0.678, 0.808],
+      "avatar": {
+        "theme": "mist",
+        "skin": "light",
+        "hair": "smoke",
+        "body": "body-alex",
+        "top": "top-hoodie",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度偏快、低频扎实、频谱平坦（合成器噪声感），动态被压缩"
+    },
+    {
+      "id": "jazz-1",
+      "style": "jazz",
+      "name": "爵士",
+      "features": [0.42, 0.419, 0.609, 0.515, 0.462, 0.443, 0.363, 0.488],
+      "avatar": {
+        "theme": "mauve",
+        "skin": "dark",
+        "hair": "sand",
+        "body": "body-steve",
+        "top": "top-suit",
+        "bottom": "bottom-leggings",
+        "shoes": "shoes-leather",
+        "accessory": "acc-pearl"
+      },
+      "reason": "速度中等、动态宽、音色温暖，即兴段落的能量起伏明显"
+    },
+    {
+      "id": "jazz-2",
+      "style": "jazz",
+      "name": "爵士",
+      "features": [0.402, 0.423, 0.656, 0.56, 0.498, 0.476, 0.353, 0.459],
+      "avatar": {
+        "theme": "mauve",
+        "skin": "dark",
+        "hair": "sand",
+        "body": "body-alex",
+        "top": "top-shirt",
+        "bottom": "bottom-leggings",
+        "shoes": "shoes-leather",
+        "accessory": "acc-pearl"
+      },
+      "reason": "速度中等、动态宽、音色温暖，即兴段落的能量起伏明显"
+    },
+    {
+      "id": "jazz-3",
+      "style": "jazz",
+      "name": "爵士",
+      "features": [0.429, 0.457, 0.614, 0.605, 0.506, 0.555, 0.398, 0.536],
+      "avatar": {
+        "theme": "mauve",
+        "skin": "dark",
+        "hair": "sand",
+        "body": "body-villager",
+        "top": "top-vest",
+        "bottom": "bottom-leggings",
+        "shoes": "shoes-leather",
+        "accessory": "acc-pearl"
+      },
+      "reason": "速度中等、动态宽、音色温暖，即兴段落的能量起伏明显"
+    },
+    {
+      "id": "classical-1",
+      "style": "classical",
+      "name": "古典",
+      "features": [0.274, 0.304, 0.765, 0.935, 0.308, 0.352, 0.166, 0.204],
+      "avatar": {
+        "theme": "latte",
+        "skin": "light",
+        "hair": "silver",
+        "body": "body-villager",
+        "top": "top-dress",
+        "bottom": "bottom-long-skirt",
+        "shoes": "shoes-leather",
+        "accessory": "acc-pearl"
+      },
+      "reason": "动态范围极大、频谱干净、起音稀疏，强弱对比是它的核心"
+    },
+    {
+      "id": "classical-2",
+      "style": "classical",
+      "name": "古典",
+      "features": [0.348, 0.314, 0.747, 0.957, 0.313, 0.359, 0.249, 0.241],
+      "avatar": {
+        "theme": "latte",
+        "skin": "light",
+        "hair": "silver",
+        "body": "body-villager",
+        "top": "top-shirt",
+        "bottom": "bottom-long-skirt",
+        "shoes": "shoes-leather",
+        "accessory": "acc-pearl"
+      },
+      "reason": "动态范围极大、频谱干净、起音稀疏，强弱对比是它的核心"
+    },
+    {
+      "id": "classical-3",
+      "style": "classical",
+      "name": "古典",
+      "features": [0.266, 0.354, 0.768, 0.899, 0.276, 0.322, 0.176, 0.221],
+      "avatar": {
+        "theme": "latte",
+        "skin": "light",
+        "hair": "silver",
+        "body": "body-enderman",
+        "top": "top-dress",
+        "bottom": "bottom-long-skirt",
+        "shoes": "shoes-leather",
+        "accessory": "acc-pearl"
+      },
+      "reason": "动态范围极大、频谱干净、起音稀疏，强弱对比是它的核心"
+    },
+    {
+      "id": "hiphop-1",
+      "style": "hiphop",
+      "name": "说唱",
+      "features": [0.612, 0.704, 0.278, 0.249, 0.777, 0.518, 0.398, 0.723],
+      "avatar": {
+        "theme": "rose",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-steve",
+        "top": "top-hoodie",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频很厚、律动密集、动态偏平，人声在中频持续输出"
+    },
+    {
+      "id": "hiphop-2",
+      "style": "hiphop",
+      "name": "说唱",
+      "features": [0.62, 0.717, 0.335, 0.196, 0.794, 0.528, 0.426, 0.704],
+      "avatar": {
+        "theme": "rose",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-enderman",
+        "top": "top-tshirt",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频很厚、律动密集、动态偏平，人声在中频持续输出"
+    },
+    {
+      "id": "hiphop-3",
+      "style": "hiphop",
+      "name": "说唱",
+      "features": [0.573, 0.711, 0.241, 0.279, 0.791, 0.589, 0.434, 0.702],
+      "avatar": {
+        "theme": "rose",
+        "skin": "tan",
+        "hair": "ink",
+        "body": "body-steve",
+        "top": "top-cargo",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "低频很厚、律动密集、动态偏平，人声在中频持续输出"
+    },
+    {
+      "id": "rnb-1",
+      "style": "rnb",
+      "name": "R&B",
+      "features": [0.4, 0.524, 0.481, 0.4, 0.599, 0.55, 0.257, 0.537],
+      "avatar": {
+        "theme": "teal",
+        "skin": "dark",
+        "hair": "brown",
+        "body": "body-alex",
+        "top": "top-shirt",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-leather",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中速、低频饱满、音色柔滑，和声层让频谱更平滑"
+    },
+    {
+      "id": "rnb-2",
+      "style": "rnb",
+      "name": "R&B",
+      "features": [0.391, 0.559, 0.437, 0.387, 0.633, 0.515, 0.304, 0.48],
+      "avatar": {
+        "theme": "teal",
+        "skin": "dark",
+        "hair": "brown",
+        "body": "body-steve",
+        "top": "top-suit",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-leather",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中速、低频饱满、音色柔滑，和声层让频谱更平滑"
+    },
+    {
+      "id": "rnb-3",
+      "style": "rnb",
+      "name": "R&B",
+      "features": [0.499, 0.527, 0.419, 0.323, 0.637, 0.454, 0.33, 0.472],
+      "avatar": {
+        "theme": "teal",
+        "skin": "dark",
+        "hair": "brown",
+        "body": "body-alex",
+        "top": "top-shirt",
+        "bottom": "bottom-casual",
+        "shoes": "shoes-leather",
+        "accessory": "acc-scarf"
+      },
+      "reason": "中速、低频饱满、音色柔滑，和声层让频谱更平滑"
+    },
+    {
+      "id": "lofi-1",
+      "style": "lofi",
+      "name": "Lo-fi",
+      "features": [0.265, 0.358, 0.371, 0.7, 0.459, 0.289, 0.494, 0.246],
+      "avatar": {
+        "theme": "moss",
+        "skin": "light",
+        "hair": "sage",
+        "body": "body-alex",
+        "top": "top-sweater",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-slipper",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度慢、亮度暗、频谱偏噪，像隔着磁带听到的声音"
+    },
+    {
+      "id": "lofi-2",
+      "style": "lofi",
+      "name": "Lo-fi",
+      "features": [0.285, 0.266, 0.394, 0.625, 0.493, 0.203, 0.595, 0.273],
+      "avatar": {
+        "theme": "moss",
+        "skin": "light",
+        "hair": "sage",
+        "body": "body-alex",
+        "top": "top-hoodie",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-slipper",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度慢、亮度暗、频谱偏噪，像隔着磁带听到的声音"
+    },
+    {
+      "id": "lofi-3",
+      "style": "lofi",
+      "name": "Lo-fi",
+      "features": [0.232, 0.25, 0.393, 0.59, 0.556, 0.298, 0.551, 0.291],
+      "avatar": {
+        "theme": "moss",
+        "skin": "light",
+        "hair": "sage",
+        "body": "body-villager",
+        "top": "top-sweater",
+        "bottom": "bottom-sweat",
+        "shoes": "shoes-slipper",
+        "accessory": "acc-glasses"
+      },
+      "reason": "速度慢、亮度暗、频谱偏噪，像隔着磁带听到的声音"
+    },
+    {
+      "id": "citypop-1",
+      "style": "citypop",
+      "name": "城市流行",
+      "features": [0.634, 0.522, 0.429, 0.753, 0.521, 0.738, 0.314, 0.615],
+      "avatar": {
+        "theme": "mist",
+        "skin": "medium",
+        "hair": "ember",
+        "body": "body-steve",
+        "top": "top-jacket",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "中快速度、亮度高、低频厚，复古合成器与放克贝斯的组合"
+    },
+    {
+      "id": "citypop-2",
+      "style": "citypop",
+      "name": "城市流行",
+      "features": [0.617, 0.576, 0.44, 0.768, 0.604, 0.696, 0.349, 0.569],
+      "avatar": {
+        "theme": "mist",
+        "skin": "medium",
+        "hair": "ember",
+        "body": "body-steve",
+        "top": "top-shirt",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "中快速度、亮度高、低频厚，复古合成器与放克贝斯的组合"
+    },
+    {
+      "id": "citypop-3",
+      "style": "citypop",
+      "name": "城市流行",
+      "features": [0.627, 0.522, 0.44, 0.828, 0.549, 0.698, 0.351, 0.541],
+      "avatar": {
+        "theme": "mist",
+        "skin": "medium",
+        "hair": "ember",
+        "body": "body-alex",
+        "top": "top-jacket",
+        "bottom": "bottom-jeans",
+        "shoes": "shoes-sneaker",
+        "accessory": "acc-glasses"
+      },
+      "reason": "中快速度、亮度高、低频厚，复古合成器与放克贝斯的组合"
+    },
+    {
+      "id": "ambient-1",
+      "style": "ambient",
+      "name": "氛围",
+      "features": [0.141, 0.199, 0.719, 0.521, 0.296, 0.22, 0.688, 0.097],
+      "avatar": {
+        "theme": "latte",
+        "skin": "light",
+        "hair": "silver",
+        "body": "body-villager",
+        "top": "top-cape",
+        "bottom": "bottom-long-skirt",
+        "shoes": "shoes-sandal",
+        "accessory": "acc-scarf"
+      },
+      "reason": "速度极慢、起音稀疏、频谱平坦，几乎没有明确节拍"
+    },
+    {
+      "id": "ambient-2",
+      "style": "ambient",
+      "name": "氛围",
+      "features": [0.149, 0.161, 0.7, 0.494, 0.364, 0.258, 0.639, 0.102],
+      "avatar": {
+        "theme": "latte",
+        "skin": "light",
+        "hair": "silver",
+        "body": "body-steve",
+        "top": "top-dress",
+        "bottom": "bottom-long-skirt",
+        "shoes": "shoes-sandal",
+        "accessory": "acc-scarf"
+      },
+      "reason": "速度极慢、起音稀疏、频谱平坦，几乎没有明确节拍"
+    },
+    {
+      "id": "ambient-3",
+      "style": "ambient",
+      "name": "氛围",
+      "features": [0.15, 0.215, 0.741, 0.461, 0.389, 0.185, 0.616, 0.122],
+      "avatar": {
+        "theme": "latte",
+        "skin": "light",
+        "hair": "silver",
+        "body": "body-alex",
+        "top": "top-cape",
+        "bottom": "bottom-long-skirt",
+        "shoes": "shoes-sandal",
+        "accessory": "acc-scarf"
+      },
+      "reason": "速度极慢、起音稀疏、频谱平坦，几乎没有明确节拍"
+    },
+    {
+      "id": "metal-1",
+      "style": "metal",
+      "name": "金属",
+      "features": [0.954, 0.902, 0.397, 0.134, 0.649, 0.789, 0.759, 0.855],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "dark",
+        "hair": "ink",
+        "body": "body-enderman",
+        "top": "top-armor",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-sword"
+      },
+      "reason": "速度极快、能量接近满格、频谱极平坦，持续失真的宽频特征"
+    },
+    {
+      "id": "metal-2",
+      "style": "metal",
+      "name": "金属",
+      "features": [0.918, 0.978, 0.403, 0.137, 0.715, 0.76, 0.82, 0.861],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "dark",
+        "hair": "ink",
+        "body": "body-villager",
+        "top": "top-leather",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-sword"
+      },
+      "reason": "速度极快、能量接近满格、频谱极平坦，持续失真的宽频特征"
+    },
+    {
+      "id": "metal-3",
+      "style": "metal",
+      "name": "金属",
+      "features": [0.897, 0.907, 0.321, 0.125, 0.707, 0.8, 0.776, 0.851],
+      "avatar": {
+        "theme": "chestnut",
+        "skin": "dark",
+        "hair": "ink",
+        "body": "body-enderman",
+        "top": "top-armor",
+        "bottom": "bottom-cargo",
+        "shoes": "shoes-boot",
+        "accessory": "acc-sword"
+      },
+      "reason": "速度极快、能量接近满格、频谱极平坦，持续失真的宽频特征"
+    }
+  ]
+}

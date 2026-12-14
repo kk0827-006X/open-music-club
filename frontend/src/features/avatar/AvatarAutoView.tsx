@@ -14,6 +14,7 @@ export function AvatarAutoView({
   onLock,
   onKeepTheme,
   onRoll,
+  music,
   onApply,
 }: {
   config: AvatarConfig;
@@ -27,7 +28,8 @@ export function AvatarAutoView({
   onLock: (slot: Slot) => void;
   onKeepTheme: (keep: boolean) => void;
   onRoll: (id: string) => void;
-  onApply: (config: AvatarConfig) => void;
+  music: { pending: boolean; error: string; run: () => void; cancel: () => void };
+  onApply: (item: RecentOutfit) => void;
 }) {
   return (
     <fieldset className="view avatar-source-editor" disabled={disabled}>
@@ -37,9 +39,23 @@ export function AvatarAutoView({
           <div className="auto-stage-inner">
             <AvatarArtwork config={config} label="自动换装预览" />
           </div>
-          <p className="auto-caption">{caption}</p>
+          <p className="auto-caption" role="status">
+            {music.pending ? '正在分析当前歌曲…' : caption}
+          </p>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={music.pending ? music.cancel : music.run}
+          >
+            {music.pending ? '取消分析' : '用当前歌曲生成穿搭'}
+          </button>
+          {music.error && (
+            <p className="auto-caption" role="alert">
+              {music.error}
+            </p>
+          )}
         </aside>
-        <div className="auto-panel">
+        <div className="auto-panel" inert={music.pending}>
           <div className="panel-head">
             <h2>
               风格预设 <em>Style Presets</em>
@@ -126,7 +142,7 @@ export function AvatarAutoView({
                   className="recent-row"
                   type="button"
                   aria-label={`套用第 ${index + 1} 个最近方案`}
-                  onClick={() => onApply(item.config)}
+                  onClick={() => onApply(item)}
                 >
                   <span className="recent-thumb">
                     <AvatarArtwork config={item.config} />

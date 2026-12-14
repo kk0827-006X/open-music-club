@@ -514,3 +514,42 @@ it('保存已确认旧会话失效后，迟到的后台读取不能恢复旧工�
     assert.match(h.require('[data-avatar-status]').textContent, /会话已变化/);
   });
 });
+
+it('音乐小人对合成音频提取特征，十二种风格的穿搭符合保存协议并遵守锁定', async () => {
+  const { musicOutfit } = await import('../frontend/src/features/avatar/music/outfit.js');
+  const { generateOutfit } = await import('../frontend/src/features/avatar/music/generator.js');
+  const { applyMusicOutfit } =
+    await import('../frontend/src/features/avatar/music/use-song-outfit.ts');
+  const { defaultConfig } = await load();
+  const knowledge = require('../frontend/src/features/avatar/music/knowledge.json');
+  const weights = require('../frontend/src/features/avatar/music/weights.json');
+  assert.deepEqual(weights.featureOrder, knowledge.featureOrder);
+  assert.equal(weights.classes.length, 12);
+  const samples = Float32Array.from({ length: 44100 }, (_, i) => Math.sin(i * 0.1) * 0.4);
+  const result = musicOutfit(samples, 22050, 1);
+  assert.ok(weights.classes.some((item) => item.name === result.label));
+  assert.throws(() => musicOutfit(new Float32Array(44100), 22050, 1));
+  for (const entry of knowledge.entries) {
+    const { avatar } = generateOutfit(entry.features, entry.style, { salt: 2 });
+    const next = applyMusicOutfit(defaultConfig, avatar, [], false);
+    assert.ok(validateConfig(next));
+    const locked = applyMusicOutfit(defaultConfig, avatar, ['head', 'top'], true);
+    for (const key of ['head', 'hair', 'skin', 'top', 'theme'])
+      assert.equal(locked[key], defaultConfig[key]);
+    assert.equal(locked.head, defaultConfig.head);
+  }
+});
+
+it('未播放时音乐换装保留草稿且不请求音频', async () => {
+  await withReactHarness(async (h) => {
+    const { AvatarStudio } = await import('../frontend/src/features/avatar/AvatarStudio.tsx');
+    const song = { player: { analysisSource: () => null }, read: assert.fail };
+    await h.render(
+      h.React.createElement(AvatarStudio, { active: true, client: mockClient(await load()), song }),
+    );
+    await h.click('[data-avatar-tab="auto"]');
+    await h.click('.auto-stage-card button');
+    assert.match(h.require('[role="alert"]').textContent, /先在播放器/);
+    assert.equal(h.query('.recent-row'), null);
+  });
+});

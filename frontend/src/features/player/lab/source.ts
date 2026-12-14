@@ -90,7 +90,7 @@ function compute(pcm: Float32Array, signal: AbortSignal) {
   });
 }
 
-export async function generateProfile(
+export async function readSongSamples(
   track: TrackReference,
   src: string,
   duration: number,
@@ -101,7 +101,7 @@ export async function generateProfile(
   // 浏览器需要先解码整个文件。限制输入，并只把前两分钟单声道采样传给工作线程。
   if (duration > 600) throw new ProfileError('曲目超过 10 分钟，为控制内存占用仅提供实时频谱。');
   const { url, credentials } = audioRequest(track, src, location.origin);
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(45000)]);
+  const deadline = signal;
   const response = await fetch(url, {
     signal: deadline,
     credentials,
@@ -117,5 +117,16 @@ export async function generateProfile(
     const channel = audio.getChannelData(i);
     for (let j = 0; j < pcm.length; j++) pcm[j] += channel[j] / audio.numberOfChannels;
   }
+  return { pcm, sampleRate };
+}
+
+export async function generateProfile(
+  track: TrackReference,
+  src: string,
+  duration: number,
+  signal: AbortSignal,
+) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(45000)]);
+  const { pcm } = await readSongSamples(track, src, duration, deadline);
   return compute(pcm, deadline);
 }
