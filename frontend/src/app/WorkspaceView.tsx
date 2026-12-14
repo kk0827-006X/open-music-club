@@ -131,6 +131,7 @@ export function WorkspaceView({
         <ArchiveProgress
           phase={entryPhase}
           stage={archiveScene.loadStage}
+          received={archiveScene.modelProgress}
           onSkip={entryPhase === 'loading' ? scene?.useList : scene?.skipEntry}
         />
       )}

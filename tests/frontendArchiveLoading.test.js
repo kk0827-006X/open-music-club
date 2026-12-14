@@ -95,3 +95,43 @@ it('二维列表可打开个人专辑，保留本地来源、播放、入队、�
     assert.deepEqual(calls, [['播放', song], ['队列', song], '重试']);
   });
 });
+
+it('公开模型版本匹配实际文件，等长损坏数据不能命中缓存', async () => {
+  const { matchesVersion } = await import('../frontend/src/graphics/archive/model-cache.ts');
+  const bytes = new Uint8Array(readFileSync('frontend/public/assets/archive-cassette.glb'));
+  assert.equal(await matchesVersion(bytes.buffer), true);
+  bytes[1000] ^= 1;
+  assert.equal(await matchesVersion(bytes.buffer), false);
+});
+
+it('慢速持续接收仍受 90 秒总上限保护，不再发起重试', async (t) => {
+  const { takeArchiveModel } = await import('../frontend/src/graphics/archive/model-download.ts');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withReactHarness(async ({ window }) => {
+    let calls = 0;
+    window.fetch = async (_, { signal }) => {
+      calls++;
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            const write = () => {
+              if (signal.aborted) return;
+              controller.enqueue(new Uint8Array(100));
+              setTimeout(write, 10000);
+            };
+            signal.addEventListener('abort', () => controller.error(signal.reason));
+            write();
+          },
+        }),
+      );
+    };
+    const result = takeArchiveModel(new AbortController().signal, true);
+    const check = assert.rejects(result, { reason: 'downloadTimeout' });
+    for (let i = 0; i < 9; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      t.mock.timers.tick(10000);
+    }
+    await check;
+    assert.equal(calls, 1);
+  });
+});

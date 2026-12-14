@@ -42,6 +42,7 @@ export function mountArchiveScene(
     resetAudioBands?(): void;
     entry?: boolean;
     retry?: boolean;
+    onModelProgress?(bytes: number): void;
     onLoadStage?(stage: ArchiveLoadStage): void;
     onFailure?(reason: ArchiveFailure): void;
     onEntryPhase?(phase: ArchiveEntryPhase): void;
@@ -102,7 +103,10 @@ export function mountArchiveScene(
     stage = next;
     options.onLoadStage?.(next);
   };
-  const deadline = setTimeout(() => fail('timeout'), 25000);
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const startSceneTimer = () => {
+    if (!startup.signal.aborted) deadline = setTimeout(() => fail('timeout'), 25000);
+  };
   const release = () => {
     clearTimeout(deadline);
     startup.abort();
@@ -193,6 +197,7 @@ export function mountArchiveScene(
     let next: ArchiveSceneController;
     let model: ArrayBuffer | undefined;
     if (options.loadScene) {
+      startSceneTimer();
       next = await options.loadScene();
     } else {
       // 模型与场景代码并行下载，收到完整 GLB 后才分配 GPU 资源。
@@ -201,7 +206,8 @@ export function mountArchiveScene(
           report('module');
           throw new Error('场景模块加载失败');
         }),
-        takeArchiveModel(startup.signal, options.retry).then((data) => {
+        takeArchiveModel(startup.signal, options.retry, options.onModelProgress).then((data) => {
+          startSceneTimer();
           report('module');
           return data;
         }),

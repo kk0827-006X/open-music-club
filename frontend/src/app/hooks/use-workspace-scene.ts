@@ -45,10 +45,12 @@ export function useWorkspaceScene({
   const [scene, setScene] = useState<WorkspaceScene | null>(null);
   const [entryPhase, setEntryPhase] = useState<ArchiveEntryPhase>('loading');
   const [loadStage, setLoadStage] = useState<ArchiveLoadStage>('download');
+  const [modelProgress, setModelProgress] = useState(0);
   const [failure, setFailure] = useState<ArchiveFailure>();
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
     setFailure(undefined);
+    setModelProgress(0);
     setLoadStage('download');
     setEntryPhase('loading');
     setAttempt((previous) => previous + 1);
@@ -68,6 +70,7 @@ export function useWorkspaceScene({
       lowQuality: sceneInputs.current.lowArchiveQuality,
       entry: true,
       retry: attempt > 0,
+      onModelProgress: setModelProgress,
       onLoadStage: setLoadStage,
       onFailure: setFailure,
       onEntryPhase: setEntryPhase,
@@ -98,6 +101,7 @@ export function useWorkspaceScene({
     scene,
     entryPhase,
     loadStage,
+    modelProgress,
     failure,
     retry,
     pageEntryPhase,

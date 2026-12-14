@@ -1,3 +1,4 @@
+import { modelBytes } from '../../graphics/archive/model-cache';
 import { useEffect, useState } from 'react';
 import type {
   ArchiveEntryPhase,
@@ -35,14 +36,18 @@ const failures: Record<ArchiveFailure, string> = {
 export function ArchiveProgress({
   phase,
   stage,
+  received = 0,
   onSkip,
 }: {
   phase: ArchiveEntryPhase;
   stage: ArchiveLoadStage;
+  received?: number;
   onSkip?: () => void;
 }) {
   const loading = phase === 'loading';
   const step = phase === 'entering' || phase === 'settling' ? phase : stage;
+  const downloading = step === 'download';
+  const percent = Math.floor((received * 100) / modelBytes);
   const index = Object.keys(steps).indexOf(step) + 1;
   const [compact, setCompact] = useState(() => window.innerWidth <= 900);
   useEffect(() => {
@@ -54,8 +59,21 @@ export function ArchiveProgress({
     <div className="archive-entry-overlay" data-archive-entry>
       <div className="archive-progress" role="status" data-load-stage={step}>
         <span>{steps[step]}…</span>
-        <small>{String(index).padStart(2, '0')} / 07</small>
-        <progress aria-label="音乐库加载阶段" value={index} max={7} />
+        {downloading ? (
+          <small>{percent}%</small>
+        ) : (
+          <small>{String(index).padStart(2, '0')} / 07</small>
+        )}
+        {downloading && (
+          <small>
+            {(received / 1e6).toFixed(2)} / {(modelBytes / 1e6).toFixed(2)} MB
+          </small>
+        )}
+        {downloading ? (
+          <progress aria-label="模型下载进度" value={received} max={modelBytes} />
+        ) : (
+          <progress aria-label="音乐库加载阶段" value={index} max={7} />
+        )}
       </div>
       {compact && (
         <button type="button" onClick={onSkip} disabled={!onSkip}>

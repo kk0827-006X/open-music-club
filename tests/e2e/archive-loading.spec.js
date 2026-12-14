@@ -69,22 +69,87 @@ test('慢网显示下载阶段，手动切到列表后迟到模型不会覆盖�
 });
 
 test('模型下载卡住会自动降级，不阻断音乐库与导航', async ({ page }) => {
+  await page.clock.install();
+  let requests = 0;
   let finish;
   const held = new Promise((resolve) => {
     finish = resolve;
   });
   await page.route(model, async (route) => {
+    requests++;
     await held;
     await route.continue();
   });
   try {
     await mockWorkspace(page);
+    await expect.poll(() => requests).toBe(1);
+    await page.clock.fastForward(15001);
+    await expect.poll(() => requests).toBe(2);
+    await expect(page.locator('[data-load-stage="download"]')).toBeVisible();
+    await page.clock.fastForward(15001);
     await expect(page.locator('.archive-list')).toContainText('专辑模型下载超时', {
       timeout: 21000,
     });
+    expect(requests).toBe(2);
     await expect(page.locator('[data-archive-navigation]')).not.toHaveAttribute('inert', '');
     await expect(page.locator('.archive-player-layer')).not.toHaveAttribute('inert', '');
   } finally {
     finish();
   }
+});
+
+test('连续分段下载超过 25 秒仍可入场，重新进入复用本地模型', async ({ page }) => {
+  await page.clock.install();
+  let requests = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/archive-cassette.glb')) requests++;
+  });
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (url, init) => {
+      const response = await original(url, init);
+      if (!String(url).endsWith('/archive-cassette.glb')) return response;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            let offset = 0;
+            window.nextPart = () => {
+              const next = offset + bytes.length / 4;
+              controller.enqueue(bytes.slice(offset, next));
+              offset = next;
+              if (offset === bytes.length) controller.close();
+            };
+            window.nextPart();
+          },
+        }),
+      );
+    };
+  });
+  await mockWorkspace(page);
+  for (const percent of [25, 50, 75]) {
+    await expect(page.locator('[data-load-stage="download"]')).toContainText(percent + '%');
+    await page.clock.fastForward(10000);
+    await page.evaluate(() => window.nextPart());
+  }
+  await expect(page.locator(root)).toHaveAttribute('data-entry-phase', 'ready');
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(page.locator(root)).toHaveAttribute('data-entry-phase', 'ready');
+  expect(requests).toBe(1);
+});
+
+test('存储不可用且首个请求断网时自动重试成功', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'indexedDB', {
+      get() {
+        throw new Error('禁止存储');
+      },
+    }),
+  );
+  let count = 0;
+  await page.route(model, (route) => (++count === 1 ? route.abort('failed') : route.continue()));
+  await mockWorkspace(page);
+  await expect(page.locator(root)).toHaveAttribute('data-entry-phase', 'ready');
+  expect(count).toBe(2);
 });
