@@ -528,6 +528,16 @@ it('音乐小人对合成音频提取特征，十二种风格的穿搭符合保�
   const samples = Float32Array.from({ length: 44100 }, (_, i) => Math.sin(i * 0.1) * 0.4);
   const result = musicOutfit(samples, 22050, 1);
   assert.ok(weights.classes.some((item) => item.name === result.label));
+  assert.deepEqual(Object.keys(result.features), weights.featureOrder);
+  assert.ok(Object.values(result.features).every((n) => n >= 0 && n <= 1));
+  assert.equal(result.probabilities.length, 12);
+  assert.ok(
+    Math.abs(result.probabilities.reduce((sum, item) => sum + item.probability, 0) - 1) < 1e-8,
+  );
+  assert.equal(result.fallback, result.probabilities[0].probability < 0.3);
+  const final = new Map(result.decisions.map((decision) => [decision.key, decision.value]));
+  assert.equal(final.size, 6);
+  for (const [key, value] of final) assert.equal(result.avatar[key], value);
   assert.throws(() => musicOutfit(new Float32Array(44100), 22050, 1));
   for (const entry of knowledge.entries) {
     const { avatar } = generateOutfit(entry.features, entry.style, { salt: 2 });
@@ -551,5 +561,88 @@ it('未播放时音乐换装保留草稿且不请求音频', async () => {
     await h.click('.auto-stage-card button');
     assert.match(h.require('[role="alert"]').textContent, /先在播放器/);
     assert.equal(h.query('.recent-row'), null);
+    await h.click('[data-avatar-tab="music"]');
+    await h.click('.music-avatar button');
+    assert.match(h.require('[role="alert"]').textContent, /先在播放器/);
+    assert.equal(h.query('.music-bar'), null);
   });
+});
+
+it('音乐小人调节复用原种子，保留锁定部件并可精确恢复原分析', async () => {
+  const { outfitFromFeatures } = await import('../frontend/src/features/avatar/music/outfit.js');
+  const { adjustAnalysis, applyMusicOutfit } =
+    await import('../frontend/src/features/avatar/music/use-song-outfit.ts');
+  const { defaultConfig } = await load();
+  const { featureOrder } = require('../frontend/src/features/avatar/music/weights.json');
+  const features = Object.fromEntries(featureOrder.map((key) => [key, key === 'mode' ? 0 : 0.5]));
+  const result = outfitFromFeatures(features, 42);
+  const config = applyMusicOutfit(defaultConfig, result.avatar, [], false);
+  const original = { ...result, title: '测试曲目', config, locks: [], keepTheme: false };
+  const snapshot = structuredClone(original);
+  const adjust = (values) => adjustAnalysis(original, values, config, ['top', 'head'], true);
+  for (const key of featureOrder) {
+    const values = { ...features, [key]: 1 };
+    const next = adjust(values);
+    assert.deepEqual(next, adjust(values));
+    assert.notDeepEqual(next.probabilities, result.probabilities);
+    assert.equal(next.bpm, key === 'bpm' ? 180 : 120);
+    assert.equal(next.salt, 42);
+    assert.ok(validateConfig(next.config));
+    for (const field of ['top', 'hair', 'skin', 'theme'])
+      assert.equal(next.config[field], config[field]);
+  }
+  for (const energy of [-1, 2, NaN, Infinity]) assert.throws(() => adjust({ ...features, energy }));
+  assert.equal(adjust({ ...features }), original);
+  assert.deepEqual(original, snapshot);
+});
+
+it('本地助手区分建议和调整，解释回退、实际锁定和全部风格', async () => {
+  const { answer } = await import('../frontend/src/features/avatar/music/assistant.ts');
+  const { outfitFromFeatures } = await import('../frontend/src/features/avatar/music/outfit.js');
+  const { defaultConfig } = await load();
+  const { featureOrder, styles } = require('../frontend/src/features/avatar/music/knowledge.json');
+  const features = Object.fromEntries(featureOrder.map((key) => [key, key === 'mode' ? 1 : 0.5]));
+  const a = {
+    ...outfitFromFeatures(features, 10),
+    config: defaultConfig,
+    locks: ['top'],
+    keepTheme: true,
+    title: '测试歌曲',
+  };
+  const ask = (text) => answer(text, a);
+  assert.match(ask('为什么这么搭？').reply, /已锁定/);
+  assert.match(ask('为什么这么搭？').reply, /已保留原配色/);
+  assert.match(answer('什么风格？', { ...a, fallback: true }).reply, /最相近/);
+  for (const { name } of styles) {
+    assert.ok(ask(name + '概率多少？').reply.startsWith(name + '概率'));
+    assert.equal(ask('怎么更像' + name + '？').values, undefined);
+    const target = ask('变成' + name).values;
+    assert.deepEqual(Object.keys(target), featureOrder);
+    assert.ok([0, 1].includes(target.mode));
+    assert.equal(outfitFromFeatures(target, 10).probabilities.length, 12);
+    assert.equal(outfitFromFeatures(target, 10).label, name);
+  }
+  for (const text of [
+    '不要换一套',
+    '恢复原样？',
+    '把能量调到-1',
+    '能量调到1.2',
+    '切换到未知风格',
+    '提高亮度并降低低频',
+    '<img src=x>',
+    'constructor',
+    '把速度调到220 BPM',
+  ]) {
+    assert.equal(ask(text).values, undefined, text);
+  }
+  assert.match(ask('当前能量是多少？').reply, /0.500/);
+  assert.equal(ask('把能量调到 80%').values.energy, 0.8);
+  assert.equal(ask('BPM调到 150').values.bpm, 0.75);
+  assert.equal(ask('切换到小调').values.mode, 0);
+  assert.equal(ask('提高亮度').values.brightness, 0.6);
+  assert.equal(ask('降低低频').values.lowRatio, 0.4);
+  assert.equal(ask('恢复原样').values, null);
+  assert.equal(ask('换一套').reroll, true);
+  assert.equal(ask('打开换装工坊').workshop, true);
+  assert.equal(features.energy, 0.5);
 });

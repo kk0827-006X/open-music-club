@@ -162,9 +162,10 @@ function generateOutfit(features, style, options) {
   const top = pick(TOPS[topPool], random);
   const topDesc = topPool === 'heavy' ? '外套/厚料' : topPool === 'light' ? '轻薄单件' : '常规层次';
   decisions.push({
+    key: 'top',
     slot: '上装',
     value: top,
-    why: `能量 ${energy.toFixed(2)} 建议${topWeight === 'heavy' ? '厚' : topWeight === 'light' ? '薄' : '中'}，按风格锚点取${topDesc}`,
+    why: `能量 ${energy.toFixed(2)} 建议${topWeight === 'heavy' ? '厚' : topWeight === 'light' ? '薄' : '中'}，结合风格选择${topDesc}`,
   });
 
   // 下装：低频决定松紧
@@ -172,9 +173,10 @@ function generateOutfit(features, style, options) {
   const bottomPool = anchor.bottoms.includes(bottomKind) ? bottomKind : anchor.bottoms[0];
   const bottom = pick(BOTTOMS[bottomPool], random);
   decisions.push({
+    key: 'bottom',
     slot: '下装',
     value: bottom,
-    why: `低频占比 ${lowRatio.toFixed(2)} → ${bottomKind === 'loose' ? '宽松工装' : bottomKind === 'fitted' ? '修身/裙装' : '常规版型'}`,
+    why: `低频占比 ${lowRatio.toFixed(2)} → ${bottomPool === 'loose' ? '宽松工装' : bottomPool === 'fitted' ? '修身/裙装' : '常规版型'}`,
   });
 
   // 鞋：BPM 决定运动/正式
@@ -194,9 +196,10 @@ function generateOutfit(features, style, options) {
           ? '休闲/凉拖'
           : '皮鞋';
   decisions.push({
+    key: 'shoes',
     slot: '鞋子',
     value: shoes,
-    why: `速度 ${bpm.toFixed(2)} 建议${shoeKind === 'sport' ? '运动' : shoeKind === 'casual' ? '休闲' : '正式'}，按风格锚点取${shoeDesc}`,
+    why: `速度 ${bpm.toFixed(2)} 建议${shoeKind === 'sport' ? '运动' : shoeKind === 'casual' ? '休闲' : '正式'}，结合风格选择${shoeDesc}`,
   });
 
   // 主题：亮度决定明暗，调式决定冷暖
@@ -209,6 +212,7 @@ function generateOutfit(features, style, options) {
         ? themePool[0]
         : pick(themePool, random);
   decisions.push({
+    key: 'theme',
     slot: '主题色',
     value: theme,
     why: `调式${warm ? '大调' : '小调'} + 亮度 ${brightness.toFixed(2)} → ${warm ? '暖' : '冷'}色系${brightness > 0.6 ? '偏亮' : brightness < 0.35 ? '偏暗' : ''}`,
@@ -219,9 +223,10 @@ function generateOutfit(features, style, options) {
   const accPool = anchor.accessory.includes(accKind) ? accKind : anchor.accessory[0];
   const accessory = pick(ACCESSORY[accPool], random);
   decisions.push({
+    key: 'accessory',
     slot: '配饰',
     value: accessory,
-    why: `动态范围 ${dynamics.toFixed(2)} → ${accKind === 'bold' ? '显眼配饰' : accKind === 'quiet' ? '低调眼镜' : '围巾/珍珠'}`,
+    why: `动态范围 ${dynamics.toFixed(2)} → ${accPool === 'bold' ? '显眼配饰' : accPool === 'quiet' ? '低调眼镜' : '围巾/珍珠'}`,
   });
 
   // 发色 / 肤色 / 体型
@@ -236,6 +241,7 @@ function generateOutfit(features, style, options) {
   const body =
     energy > 0.75 ? 'body-enderman' : energy < 0.35 ? 'body-villager' : pick(BODIES, random);
   decisions.push({
+    key: 'hair',
     slot: '发色',
     value: hair,
     why: `亮度 ${brightness.toFixed(2)} → ${hairSet === HAIR.light ? '浅发色' : hairSet === HAIR.dark ? '深发色' : '中性发色'}`,
@@ -246,15 +252,13 @@ function generateOutfit(features, style, options) {
   let finalShoes = shoes;
   if (heavyTop && ['shoes-slipper', 'shoes-sandal'].includes(shoes)) {
     finalShoes = 'shoes-boot';
-    decisions.push({ slot: '鞋子', value: finalShoes, why: '约束：重型上衣不配拖鞋 → 换靴子' });
+    decisions.push({
+      key: 'shoes',
+      slot: '鞋子',
+      value: finalShoes,
+      why: '约束：重型上衣不配拖鞋 → 换靴子',
+    });
   }
-  const skirt = ['bottom-skirt', 'bottom-pleated', 'bottom-qipao', 'bottom-long-skirt'].includes(
-    bottom,
-  );
-  if (skirt && top === 'top-wetsuit') {
-    decisions.push({ slot: '上装', value: top, why: '约束：裙装与泳装冲突，已由风格锚点排除' });
-  }
-
   return {
     style,
     avatar: { theme, skin, hair, body, top, bottom, shoes: finalShoes, accessory },

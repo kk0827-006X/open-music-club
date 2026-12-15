@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MusicItem } from '../../../shared/music.ts';
 import { catalog, slots, type AvatarConfig, type Slot } from '../model.ts';
+import { outfitFromFeatures, type Result } from './outfit.js';
 
 type Source = { track: MusicItem; src: string; duration: number };
 type Samples = { pcm: Float32Array; sampleRate: number };
-type Result = { avatar: Omit<AvatarConfig, 'head'>; label: string };
+export type SongAnalysis = Result & {
+  config: AvatarConfig;
+  title: string;
+  locks: Slot[];
+  keepTheme: boolean;
+};
 export interface SongInput {
   player: {
     analysisSource(): Source | null;
@@ -35,6 +41,30 @@ export function applyMusicOutfit(
   if (!keepTheme && catalog.themes.some((item) => item.id === avatar.theme))
     next.theme = avatar.theme;
   return next;
+}
+
+export function adjustAnalysis(
+  original: SongAnalysis,
+  features: Record<string, number>,
+  config: AvatarConfig,
+  locks: Slot[],
+  keepTheme: boolean,
+  salt = original.salt,
+): SongAnalysis {
+  if (
+    salt === original.salt &&
+    Object.keys(original.features).every((key) => features[key] === original.features[key])
+  )
+    return original;
+  const bpm = features.bpm === original.features.bpm ? original.bpm : undefined;
+  const result = outfitFromFeatures(features, salt, bpm);
+  return {
+    ...result,
+    title: original.title,
+    config: applyMusicOutfit(config, result.avatar, locks, keepTheme),
+    locks,
+    keepTheme,
+  };
 }
 
 function generate(samples: Samples, signal: AbortSignal) {

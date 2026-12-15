@@ -458,10 +458,25 @@ test('登录 Code Slots 自动验证、错误重试、恢复码切换与窄屏�
   await page.getByRole('button', { name: /点击进入/ }).click();
   await page.locator('#email').fill('isolated@example.test');
   await page.locator('#password').fill('synthetic-password');
+  // 先监听再提交，避免等待输入框可见时错过入场过渡。
+  await page.evaluate(() => {
+    window.__factorTransitions = [];
+    document.addEventListener('transitionstart', (event) => {
+      const target = event.target;
+      if (!target.matches('[data-login-factor-dialog][data-modal]:modal') || event.pseudoElement)
+        return;
+      const phase = target.dataset.modalMotion === 'exit' && target.inert ? 'exit' : 'enter';
+      window.__factorTransitions.push(phase + '-' + event.propertyName);
+    });
+  });
+  const transitions = () => page.evaluate(() => window.__factorTransitions);
   await page.locator('[data-login-form] [type="submit"]').click();
   const dialog = page.locator('[data-login-factor-dialog]');
   const input = dialog.getByLabel('验证码', { exact: true });
   await expect(dialog).toBeVisible();
+  await expect
+    .poll(transitions)
+    .toEqual(expect.arrayContaining(['enter-opacity', 'enter-transform']));
   await expect(dialog.locator('.code-slots__slot')).toHaveCount(6);
   await expect(dialog.locator('.factor-confirm')).toHaveCount(0);
   await input.fill('000000');
@@ -495,6 +510,7 @@ test('登录 Code Slots 自动验证、错误重试、恢复码切换与窄屏�
   await page.screenshot({ path: info.outputPath('code-slots-dark-mobile.png') });
   await dialog.locator('[data-login-factor-close]').click();
   await expect(dialog).not.toBeVisible();
+  expect(await transitions()).toEqual(expect.arrayContaining(['exit-opacity', 'exit-transform']));
 });
 
 test('展开播放器封面环境取色、交叉淡入、缓存与收藏正常，CORS失败不影响播放', async ({
