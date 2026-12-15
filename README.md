@@ -1,99 +1,184 @@
 # Open Music Club
 
-Open Music Club 是面向受控成员、部署在公网 HTTPS 环境中的音乐共享与播放项目。成员需提交访问申请并经管理员审核，不开放自由注册。
+[![业务合并检查](https://github.com/kk0827-006X/open-music-club/actions/workflows/acceptance.yml/badge.svg?branch=main)](https://github.com/kk0827-006X/open-music-club/actions/workflows/acceptance.yml)
+[![Node.js 26.13.0](https://img.shields.io/badge/Node.js-26.13.0-417E38)](.node-version)
+[![React 19](https://img.shields.io/badge/React-19-087EA4)](frontend/package.json)
+[![pnpm 12.3.4](https://img.shields.io/badge/pnpm-12.3.4-C26100)](package.json)
+[![自有代码 MIT](https://img.shields.io/badge/License-MIT-555555)](#开源协议与基础开源项目)
 
-项目包含两类音乐来源，在存储、数据库实体、API 命名空间和来源标识上保持独立：
+Open Music Club 是面向受控成员的音乐共享与播放网站。你可以在三维档案墙翻找专辑，和好友同步听歌，把一首歌寄成明信片，或把听歌足迹做成回忆卡片。
 
-- 网易云接口音乐：通过 `vendor/api-enhanced` 白名单访问 `/api/netease/*`。
-- 用户上传的本地音乐：SQLite 元数据 + `storage/` 文件，经受保护的 `/api/local/*` 播放和下载。
+网站不开放自由注册。成员提交申请后直接进入审核，通过后会收到一次性激活链接，设置密码即可创建账号。
 
-前端只使用统一 Track、一个播放队列和一个 Audio，不把两类源数据混存。网易云接入不提供网易云评论、排行榜、推荐、FM、直播等扩展功能，也不以绕过版权或 VIP 限制为目标；网易云解灰默认关闭。
+**项目预览**　克隆仓库后，用浏览器打开根目录的 [website.html](website.html)，即可查看音乐库、发现页和音乐足迹的界面截图，无需启动服务。
+
+[核心功能](#核心功能) · [快速开始](#快速开始) · [网易云账号配置](#网易云账号配置) · [项目目录](#项目目录) · [常用命令](#常用命令) · [测试与 CI](#测试与-ci) · [部署与安全](#部署与安全) · [文档](#文档) · [授权与致谢](#开源协议与基础开源项目)
+
+## 核心功能
+
+| 入口 | 可以做什么 |
+| --- | --- |
+| 音乐库 `/library` | 浏览三维专辑档案墙。移动端可查看模型下载进度，弱网时自动重试并复用缓存，也可直接使用二维列表。 |
+| 发现 `/discover` | 按曲风浏览歌曲，查看结合最近播放生成的站内推荐，或抽取音乐盲盒。 |
+| 播放器 | 跨页连续播放，管理和恢复队列，切换网易云音质，发送文字、图片或语音弹幕。 |
+| 音频实验室 | 查看实时频谱与瀑布图，生成和导出声纹档案，使用文件或麦克风[听歌识曲](#听歌识曲)。 |
+| 一起听 | 从展开播放器的三点菜单创建或加入房间，分享邀请链接，与好友同步播放。 |
+| 用户 `/user` | 管理歌单、收藏、好友和像素形象，在 `/user/uploads/new` 上传本地音乐。 |
+| 音乐足迹 `/footprint` | 查看时间轴和里程碑，写随笔、制作回忆卡片。主动分享后，其他成员可以浏览、点赞和评论。 |
+| 乐笺邮局 `/footprint/post` | 选一首歌写信给好友，定时投递或写给未来的自己。双方同意后，明信片才会出现在墙上。 |
+| 设置 | 调整播放偏好、弹幕显隐和低性能模式，管理密码、两步验证与账号注销。低性能模式会降低档案墙画质并减少动效。 |
+| 管理员审核 `/admin/applications` | 审核访问申请，查看激活状态及邮件通知异常。 |
+
+### 音乐来源与播放
+
+- **网易云音乐**通过后端白名单访问 `vendor/api-enhanced/`，接口位于 `/api/netease/*`。站内发现页自行组合推荐内容，不接入网易云评论、排行榜、推荐、FM 或直播。解灰默认关闭，不绕过版权或 VIP 限制。
+- **本地音乐**将音频保存在 `storage/music/`，SQLite 保存元数据和相对路径。播放、下载均经过受保护的 `/api/local/music` 接口。
+- 两类来源分别维护存储、数据库实体、接口和来源标识。前端把曲目转换成统一的 `Track`，跨页复用播放器、播放队列和同一个 `Audio` 实例。
+
+一起听的邀请页为 `/listen-together`，服务端入口为 `/api/listening-rooms`。每房最多 5 人，服务重启后房间结束。成员各自通过原有音源接口播放，优先用 WebRTC 数据通道同步状态，直连失败时回退到 SSE。房间队列与个人队列分开，房间开播只计入房主的记录和足迹。
+
+### 听歌识曲
+
+在「音频实验室 → 听歌识曲」选择至少 3 秒、不超过 32 MB 的音频文件，浏览器分析前 20 秒。也可以在 HTTPS 或本机环境授权麦克风录音 10 秒。无需先生成声纹档案。录音前建议暂停播放，取消、离开面板或切歌会终止识别并释放麦克风。
+
+**当前仅能匹配《起风了》和《开始懂了》。** 首次访问识曲库时，SQLite 从[内置特征数据](src/db/seeds/fingerprint-seed.json)导入这两首歌。系统先查指纹，再尝试旋律匹配，旋律结果可能误判。
+
+浏览器只提交指纹和旋律特征，原始音频留在本机。识曲服务不保存查询片段或特征，也不扫描用户音乐。登录后可访问 `GET /api/fingerprint/library` 和 `POST /api/fingerprint/match`。生产环境按账号每分钟合计最多 12 次，匹配请求受 CSRF 保护。
+
+### 像素小人工坊
+
+在「用户 → 像素工坊」搭配六类部件、八套渐变调色板和四套肤色。自动换装支持锁定部件、保持配色和套用最近六个方案。播放歌曲后，点击「自动换装 → 用当前歌曲生成穿搭」，浏览器会分析最多前两分钟的音频，从十二种风格中生成预览。
+
+音乐换装支持不超过 32 MB、时长不超过 10 分钟的曲目。切歌会取消分析。网易云音源可能因跨域或站点安全策略无法读取，失败时保留当前穿搭。
+
+草稿和最近方案只保存在组件内存中，离开工坊后清理。点击「保存形象」才会写入形象库，每个账号最多保存 50 个形象。形象库通过 `/api/avatar-studio` 按账号隔离，支持重命名、套用、设为当前和删除。当前形象不会自动替换站内头像。
 
 ## 技术栈
 
-- 后端：Node.js 26.13.0（`.node-version`）、Express 5、SQLite（better-sqlite3）；生产环境另需 Redis。
-- 前端：TypeScript、React 19、React Router 和 Vite 7，配合 Three.js 档案墙、Motion 及 Radix Slider。
-- 认证：邮箱密码、Session、TOTP 2FA、一次性恢复码、设置改密和邮件找回密码；管理员在公网开放前必须启用 2FA。
-- 包管理：pnpm 12.3.4（`package.json` 的 `packageManager` 锁定）；不要用 npm 或 yarn 修改依赖。
+- 后端使用 Node.js、Express 5、SQLite（better-sqlite3）和 Redis。网站账号使用邮箱、密码和 Session，支持 TOTP 两步验证、一次性恢复码和邮件找回密码。
+- 前端使用 TypeScript、React 19、React Router 和 Vite 7，三维场景与交互使用 Three.js、Motion 和 Radix Slider。
+- 开发和 CI 使用 [Node.js 26.13.0](.node-version) 和 [pnpm 12.3.4](package.json)。统一用 pnpm 管理依赖。
 
-## 本地运行
+## 快速开始
 
-开发、CI 和未来生产后端统一使用 `.node-version` 中的精确 Node 版本及 `packageManager` 中的 pnpm 版本。先安装对应工具，并初始化子模块：
+以下步骤适用于本机开发。先准备 Git、上述版本的 Node.js 和 pnpm，以及可在本机启动的 Redis。**开发和生产后端都需要 Redis**，启动时会检查连接和 `PING` 响应。
+
+### 1. 获取项目与安装依赖
 
 ```bash
-git submodule update --init --recursive
+git clone --recurse-submodules https://github.com/kk0827-006X/open-music-club.git
+cd open-music-club
 pnpm install --frozen-lockfile
+```
+
+已有工作副本如未初始化子模块，在仓库根目录先执行 `git submodule update --init --recursive`，再安装依赖。
+
+### 2. 配置本地环境
+
+[环境变量模板](.env.example)默认使用生产模式。**首次运行前先配置根目录的 `.env`，再初始化管理员。** 以下命令适用于 macOS 和 Linux，已有配置时跳过复制。
+
+```bash
+if [ ! -e .env ]; then
+  (umask 077 && cp .env.example .env)
+fi
+```
+
+编辑本地 `.env`，将对应项调整为以下开发值，保留模板中的其他必要配置。
+
+```dotenv
+NODE_ENV=development
+HOST=127.0.0.1
+PORT=3000
+PUBLIC_ORIGIN=http://127.0.0.1:5173
+DEV_ALLOWED_ORIGINS=http://127.0.0.1:5173
+REDIS_URL=redis://127.0.0.1:6379
+DATABASE_PATH=./data/open-music-club.sqlite
+NETEASE_AUTH_MODE=anonymous
+MAIL_ENABLED=false
+```
+
+另外需要手动替换以下配置，切勿使用模板里的占位密码或密钥。
+
+| 配置项 | 填写方式 |
+| --- | --- |
+| `ADMIN_EMAIL`、`ADMIN_PASSWORD` | 设置首次登录使用的管理员邮箱和独立强密码。初始化要求密码至少 8 位。 |
+| `SESSION_SECRET` | 使用独立的随机值。 |
+| `TOTP_ENCRYPTION_KEY` | 绑定认证器需要独立的 32 字节标准 Base64 密钥。请长期妥善保管。 |
+
+在本机为每个密钥分别执行一次下列命令，结果只填入受保护的 `.env`。不要把密钥、密码或 Cookie 放入 Git、聊天、前端代码或浏览器存储。
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+本地可先用初始化的管理员登录。要启用成员申请及激活，还需按[邮件配置说明](docs/application-activation.md)设置 `MAIL_ENABLED=true`，配置 SMTP、发件人和独立的 `APPLICATION_MAIL_ENCRYPTION_KEY`。缺少必要配置时，申请、审批、补发和激活接口返回 503。旧邮件中的 `/verify-email` 仅展示流程说明，现行申请无需单独验证邮箱。
+
+### 3. 启动 Redis
+
+如果本机还没有运行 Redis，可在单独的终端启动开发实例。已有实例时，确认 `REDIS_URL` 与其地址和认证配置匹配。
+
+```bash
+redis-server --bind 127.0.0.1 --port 6379 --save "" --appendonly no
+```
+
+使用上面的本机示例时，执行 `redis-cli -h 127.0.0.1 -p 6379 ping` 应返回 `PONG`。该示例关闭了磁盘持久化，仅用于本机临时开发。
+
+### 4. 初始化管理员并启动
+
+回到仓库根目录执行以下命令。
+
+```bash
 pnpm db:init
 pnpm dev
 ```
 
-- 前端开发地址为 `http://127.0.0.1:5173/`，API 默认监听 `http://127.0.0.1:3000`。
-- 首次使用从 `.env.example` 复制为受保护的 `.env`，填入独立随机密钥；不要提交真实配置。缺少邮件或加密配置时，申请、审批、补发和激活接口返回 503，不会降级放行。
-- 仅本地开发允许 HTTP；公网必须使用 HTTPS，Node 只监听回环地址或受保护网络。
+打开 [本地前端](http://127.0.0.1:5173/)，使用刚才配置的管理员邮箱和密码登录。[API 健康检查](http://127.0.0.1:3000/health) 应返回 `{"status":"ok"}`。重复执行 `pnpm db:init` 会跳过已有管理员，不会重置其密码或提升普通用户权限。
+
+Vite 开发服务监听 `0.0.0.0:5173`，将 `/api` 和 `/health` 代理到 `127.0.0.1:3000`。开发模式省略 `HOST` 时，后端也会监听所有网卡。请保留上述回环地址，仅在可信的本地环境运行开发服务，勿将开发端口开放到公网。
 
 ## 网易云账号配置
 
-网站账号与网易云账号独立。缺省 `anonymous` 使用游客身份；推荐管理员扫码接入全站共用账号。不要在模板、代码、Git、浏览器存储或聊天中填写真实密码、Cookie 或加密密钥；真实 `.env` 只供服务账号读取，例如权限设为 `600`。
+网站账号与网易云账号独立。默认 `NETEASE_AUTH_MODE=anonymous` 使用游客身份。需要全站共用网易云身份时，推荐管理员扫码。更改 `.env` 后重启后端，真实配置只供服务账号读取，例如文件权限设为 `600`。
 
-### 管理员扫码（当前加密保存）
-
-在受保护的真实 `.env` 中设置后重启后端：
+### 管理员扫码
 
 ```dotenv
 NETEASE_AUTH_MODE=qrcode
 NETEASE_SESSION_STORAGE=encrypted
-NETEASE_SESSION_ENCRYPTION_KEY=填写独立的32字节标准Base64密钥
+NETEASE_SESSION_ENCRYPTION_KEY=替换为独立的32字节标准Base64密钥
 ```
 
-本地生成密钥的命令见 `.env.example`；不要与 Session Secret 或 TOTP 密钥共用。扫码模式不使用 `NETEASE_PHONE`、`NETEASE_PASSWORD`，可从真实配置删除这两项。以网站管理员身份打开「设置 → 账号与安全 → 管理网易云账号」，点击扫码登录，用官方网易云音乐 App 扫码并确认。普通成员没有此入口，后端也拒绝其管理请求；网站原有管理员2FA策略继续生效。
+使用快速开始中的生成命令单独生成该密钥，切勿与 Session、TOTP 或邮件密钥共用。扫码模式无需配置 `NETEASE_PHONE` 和 `NETEASE_PASSWORD`。
 
-- 登录成功后所有已获网站权限的成员共用该网易云身份。Cookie只留在后端，数据库 `netease_session` 的单行凭据使用 AES-256-GCM 加密；重启后可恢复，不依赖浏览器或网易云密码。
-- 二维码在本站最多保留三分钟，绑定发起管理员的具体网站 Session；每三秒查询一次状态，不并发轮询。关闭面板、切换设置分类或HTTP连接中断会取消当前扫码；旧二维码、旧网站会话、迟到响应不能激活或覆盖新身份。
-- 「退出网易云登录态（全站）」清除本站内存及保存的凭据，不退出网站账号或手机 App。退出失败不会显示成功。密钥更换/损坏时不会降级保存明文；可检查密钥，或退出本站网易云登录态并重新扫码。
-- 状态面板表示本站是否已加载凭据，不持续探测上游有效性。网易云业务请求遇到失效/验证/风控时会清除当前登录态，需要管理员重新扫码；旧账号的迟到请求不会清除后来连接的新账号。
-- 接口库不支持用现有 `/login/refresh` 刷新二维码登录 Cookie，本功能不自动刷新或重登，也不绕过验证码/风控。真实扫码成功率和会员歌曲权限仍需真实环境确认。
+1. 使用网站管理员账号登录，打开「设置 → 账号与安全 → 管理网易云账号」，点击扫码登录。
+2. 用官方网易云音乐 App 扫码并确认。二维码在本站最多保留 3 分钟，绑定发起管理员的当前 Session，每 3 秒查询一次状态。关闭面板、切换设置分类或 HTTP 连接中断会取消当前扫码。
+3. 登录成功后，全站已获授权的成员共用该身份。Cookie 仅保留在后端，凭据以 AES-256-GCM 加密后存入 SQLite 的 `netease_session` 表，重启后可恢复。
 
-### 课堂演示（仅内存）
+仅网站管理员可管理扫码身份，仍须遵守管理员 2FA 策略。过期二维码、旧会话及迟到的响应不能覆盖新身份。状态面板显示本站是否已加载凭据，实际播放权限取决于上游。遇到登录失效、验证或风控时，需要管理员重新扫码。扫码 Cookie 不支持通过 `/login/refresh` 自动续期。
 
-演示部署时改为：
+「退出网易云登录态（全站）」会清除本站保存的凭据，不影响网站账号和手机 App。密钥更换或损坏时不会降级为明文存储，请检查密钥或退出后重新扫码。
 
-```dotenv
-NETEASE_AUTH_MODE=qrcode
-NETEASE_SESSION_STORAGE=memory
-NETEASE_SESSION_ENCRYPTION_KEY=
+### 临时演示与手机号模式
+
+- **临时扫码**使用 `NETEASE_AUTH_MODE=qrcode`、`NETEASE_SESSION_STORAGE=memory` 并留空 `NETEASE_SESSION_ENCRYPTION_KEY`。**切换到此模式启动时会删除已有的加密登录态记录。** 新 Cookie 只保存在内存中，重启后需要重新扫码。
+- **手机号登录**使用 `NETEASE_AUTH_MODE=phone`，填写 `NETEASE_PHONE`、`NETEASE_COUNTRY_CODE`（默认 86）和 `NETEASE_PASSWORD`。密码含 `#` 或空格时用引号包裹。每个进程启动时只尝试一次，Cookie 只保存在内存中。失败后不会自动重登或切换为游客。遇到上游 `-462` 等验证要求时，避免反复重启。
+
+两种登录方式均不开放网易云密码登录或下载接口，也不读取 `NETEASE_COOKIE`。第三方请求运行在独立工作线程中，原始标准输出和错误输出会被丢弃，避免凭据进入日志。达到硬超时后线程会终止并拒绝后续请求，需人工排查后重启服务。
+
+## 项目目录
+
+```text
+open-music-club/
+├── frontend/             React 前端及静态资源
+├── src/                  Express 后端、路由、服务与数据库
+├── vendor/api-enhanced/  网易云接口子模块
+├── tests/                单元、集成与浏览器测试
+├── scripts/              工程检查和验收脚本
+├── deploy/               反向代理配置示例
+├── docs/                 开发、部署及功能文档
+├── storage/              运行时媒体文件
+└── data/                 默认 SQLite 数据目录
 ```
-
-此模式不会持久化新Cookie；启动时删除已有加密登录态行，必须重新扫码。后端重启后登录态丢失，网站账号、音乐数据和Session不受此切换影响。不提供明文Cookie文件模式。
-
-### 手机号模式与共用边界
-
-仍兼容 `NETEASE_AUTH_MODE=phone`，并从 `NETEASE_PHONE`、`NETEASE_COUNTRY_CODE`（缺省86）、`NETEASE_PASSWORD` 读取凭据。密码含 `#` 或空格时用引号保留原值；它与网站成员密码、管理员密码独立。手机号模式每进程启动只尝试一次登录、只在内存保留Cookie，失败不降级匿名，不自动重登。不要反复重启碰撞验证码；当前真实环境已观察到上游 `-462`，不能把配置校验通过当作登录成功。
-
-两种账号模式都不提供公开的网易云密码登录入口，不接入下载接口，不把 `NETEASE_COOKIE` 当作配置入口。第三方请求由独立工作线程承载，其原始stdout/stderr被消费丢弃，防止Cookie或内部错误写入日志；硬超时会终止线程并拒绝后续请求，需要人工处理后重启服务。不修改vendor、不新增HTTP服务或依赖。
-
-## 主要功能
-
-- React 工作区以 `/library`、`/user` 和 `/footprint` 提供音乐库、用户页及音乐足迹。上传位于 `/user/uploads/new`，管理员审核位于 `/admin/applications`。登录后跨页复用同一播放器和队列，Three.js 档案墙由音乐库页面托管。激活、邮箱验证和密码重设使用独立路由。
-- 好友管理位于「用户 → 好友」。成员通过邮箱发送好友请求，可查看收到和发出的请求、接受或拒绝、撤回待处理请求及解除好友关系。服务端入口为 `/api/me/friends`。
-- 「一起听」位于展开播放器的三点菜单。房主创建房间并分享邀请链接，成员确认加入后跟随播放；每房最多 5 人，房间随服务重启结束。浏览器优先通过 WebRTC 数据通道同步播放状态，直连失败时使用 SSE 兜底。同一首歌由成员各自通过既有音源接口播放，个人队列与临时房间队列分别维护，房间开播只计入房主的播放记录和足迹。邀请页为 `/listen-together`，服务端入口为 `/api/listening-rooms`。
-- 音乐足迹记录成功开播的快照，支持查看个人时间轴和里程碑、写随笔及制作回忆卡片。主动分享后，卡片可在成员广场被已登录成员浏览、点赞和评论。服务端入口为 `/api/footprint`。[音乐足迹功能说明](docs/music-footprint-integration.md)
-- 共用弹窗沿用原生 `dialog`，统一进入、退出及遮罩动效，遵循系统「减少动态效果」设置。[前端架构与开发指南](docs/frontend-architecture.md)
-
-## 听歌识曲
-
-在播放器打开「音频实验室 → 听歌识曲」，无需先生成声纹档案。选择 3 秒以上、最多 32 MB 的音频文件（分析前 20 秒），或在 HTTPS 或本机环境授权麦克风录音 10 秒。录音前建议暂停播放。取消、离开面板或切歌时会终止识别并释放麦克风。
-
-浏览器只向本站提交指纹和旋律特征，不上传音频。登录后可访问 `GET /api/fingerprint/library` 和 `POST /api/fingerprint/match`，生产环境按账号每分钟合计最多 12 次，匹配请求受 CSRF 保护。首次访问识曲库时，SQLite 从随代码发布的 `src/db/seeds/fingerprint-seed.json` 导入《起风了》《开始懂了》。仅在这两首内匹配，先查指纹，再尝试旋律。旋律结果可能误判。识曲服务不保存查询片段或特征，不扫描用户音乐。
-
-## 像素小人工坊
-
-像素小人工坊入口位于「用户 → 像素工坊」，配色与基础换装流程沿用 zyr 原版，布局按本站用户页适配：六类部件并列选择与清除、八套渐变调色板、四套肤色，自动换装点击风格预设即可生成搭配，支持部件锁定、保持当前主题及最近六个生成方案套用；形象库支持保存、套用、设为当前和二次点击确认删除。最多保存 50 个形象，使用本站登录会话按账号隔离；退出或重新登录后旧工坊上下文失效，返回标签页时在后台核验会话，同一会话保留页面、草稿及历史，仅身份变化或登录失效时清理旧状态。草稿与搭配历史仅保存在组件内存，离开工坊后清理；当前工坊形象不自动替换站内头像。照片定制、音频分析和识曲尚未接入。
-
-播放歌曲后，在「自动换装」点击「用当前歌曲生成穿搭」。浏览器读取当前曲目并分析最多前两分钟，提取节奏、响度等八项特征，从十二种风格中选取搭配。支持锁定部件和保持配色，切歌会取消分析。结果只更新预览和最近方案，点击「保存形象」才会写入形象库。音频大小上限为 32 MB，曲目时长上限为 10 分钟。网易云歌曲受浏览器跨域和站点安全策略限制，读取失败时保留当前穿搭。
-
-工坊以懒加载的 React 功能模块挂载在用户页，样式按容器宽度适配。形象保存、重命名、设为当前和删除由本站 `/api/avatar-studio` 管理。图案、色板和预设的来源见[开源协议与基础开源项目](#开源协议与基础开源项目)。
-
-用户页布局中，调色板与肤色色块位于左侧形象下方，右侧当前穿搭与形象顶部对齐；正常界面不展示连接状态和隐私说明。“我的形象”保留一处标题与数量，卡片支持套用、设为当前及删除；不提供重复的刷新或保存当前形象按钮，返回标签页时只后台核验会话，不自动重建页面或覆盖编辑成果。
 
 ## 常用命令
 
@@ -111,29 +196,59 @@ NETEASE_SESSION_ENCRYPTION_KEY=
 | `pnpm test:coverage` | 后端 `src/**` 覆盖率，行/函数/分支/语句门槛均为 80% |
 | `pnpm test:e2e` | 独立服务上的业务浏览器流程，不加载真实 3D 场景 |
 | `pnpm test:e2e:visual` | 手动运行视觉、3D、入场及动效浏览器测试，不进入 CI |
-| `pnpm verify:baseline` | 构建、业务单元/集成测试及覆盖率、业务浏览器验收；不重复安装或测试 |
+| `pnpm verify:baseline` | 构建、业务单元/集成测试及覆盖率、业务浏览器验收 |
 
-运行前先执行 `pnpm install --frozen-lockfile` 和 `pnpm exec playwright install --only-shell chromium`；Linux 首次使用加上 `--with-deps`。`pnpm verify:baseline` 任一步失败都会返回非零退出码，不用重试掩盖失败。覆盖率步骤已执行全部业务单元/集成测试，无需再跑一次 `pnpm test`。
+## 测试与 CI
 
-## 验收边界与报告
+### 本地验收
 
-- 浏览器验收使用生产构建 `frontend/dist`，基础服务绑定 `127.0.0.1:4317`，真实 API 业务流程使用各自独立的回环端口、数据库、Session、邮箱产物及限流实例；SQLite 和音乐存储位于系统临时目录，不读取真实 `.env`、Redis、SMTP、网易云或用户数据。网易云上游和音频使用固定白名单响应与合成资源。
-- 业务浏览器文件为普通 `*.spec.js`，统一使用 `business-test` 夹具，只在测试网络层替换场景模块；React 页面、真实 API 流程、音频、权限和数据断言保留。尺寸、颜色、入场镜头、帧和动效断言放在 `*.visual.spec.js`，由独立配置手动运行。新浏览器测试默认进入业务组；新增单元测试也默认进入业务门禁，纯图形测试需在 `tests/helpers/test-suites.cjs` 明确归组。
-- CI 业务测试不证明真实 3D 渲染或视觉表现正确；修改图形时应手动运行 `pnpm test:visual:unit`、`pnpm test:e2e:visual` 并查看结果。不要用业务场景替身代替真实图形验收。
-- 这些结果不能替代真实网易云账号/VIP、真实邮件送达、真实 HTTPS/反向代理/Redis 或公网部署验收。
-- 覆盖率口径是后端 `src/**`，不是整个 React UI 覆盖率。
-- 产物位于忽略目录：`artifacts/baseline/`（summary.json、日志）、`artifacts/e2e/`（业务结果、HTML 报告及失败诊断）和 `artifacts/visual/`（手动视觉结果）。CI 仅上传指定业务报告、安全报告及覆盖率，保留 14 天；不上传测试邮箱、数据库、Session、`.env`、真实上传文件或生产 trace。
-- 常见问题：子模块未初始化会导致后端测试加载失败；首次浏览器验收需 `pnpm exec playwright install --only-shell chromium`（约 100 MB）；依赖安装重建 `node_modules` 时不要并行构建或测试；4317 端口被占用会直接失败，不复用开发服务器。本地可用 `OMC_E2E_PORT=4347 pnpm test:e2e` 指定其他基础端口，此变量仅用于测试配置，不影响生产服务；真实 API 流程各自使用的 4327～4336 端口也需要空闲。
+首次运行浏览器测试前，先完成子模块初始化和依赖安装，再安装 Playwright 使用的 Chromium。Linux 首次安装时可在 `install` 后加上 `--with-deps`。
 
-## CI 与安全门禁
+```bash
+pnpm exec playwright install --only-shell chromium
+pnpm lint
+pnpm verify:baseline
+```
 
-`.github/workflows/acceptance.yml` 在 PR、`main` 推送和手动触发时运行；功能分支推送不再与 PR 重复执行整套检查。固定 Ubuntu 24.04，Node 按 `.node-version`，pnpm 按 `packageManager`。只读仓库权限且不部署。`business` 作业递归检出子模块，只安装一次锁文件依赖及 Chromium，随后执行 lint、官方源安全审计和 `pnpm verify:baseline`：
+`pnpm verify:baseline` 依次执行 `build:web`、`test:coverage` 和 `test:e2e`，遇到失败立即停止并返回非零状态。覆盖率步骤已经执行全部业务单元和集成测试，统计范围仅为后端 `src/**`。单独运行业务或视觉浏览器测试前，先执行 `pnpm build:web` 更新 `frontend/dist`。不要在重建 `node_modules` 时同时构建或测试。
+
+| 测试组 | 约定 |
+| --- | --- |
+| 业务浏览器测试 | 普通 `*.spec.js` 统一使用 `./business-test` 夹具，仅替换图形场景模块。保留页面交互、音频、权限和数据断言。**禁止主动调用 `page.screenshot()`**，失败时 Playwright 自动截图。 |
+| 视觉浏览器测试 | 将界面截图、样式、真实三维场景、入场镜头和动效断言放在 `*.visual.spec.js`，手动运行 `pnpm test:e2e:visual`。 |
+| 单元和集成测试 | 新增用例默认进入业务检查。纯图形测试在 [测试分组](tests/helpers/test-suites.cjs)中显式登记，手动运行 `pnpm test:visual:unit`。 |
+
+浏览器测试使用独立回环服务，默认基础端口为 `4317`，不会复用占用该端口的开发服务器。端口冲突时可选用空闲端口，例如 `OMC_E2E_PORT=4387 pnpm test:e2e`。该变量只改变测试基础端口。业务流程另需 `4327`、`4328`、`4330–4337`、`4344`、`4346`、`4347`，视觉流程还使用 `4349` 和 `4352`。
+
+测试使用临时 SQLite、独立 Session、隔离的上传目录和测试邮箱产物。网易云上游和音频使用固定响应及合成资源，无需连接真实账号、Redis 或 SMTP。CI 通过不能证明真实三维效果、会员歌曲权限、邮件送达或公网部署正常。
+
+### GitHub Actions
+
+[业务合并检查](.github/workflows/acceptance.yml)在 PR、推送到 `main` 和手动触发时运行。单独推送功能分支不会重复触发整套检查。工作流使用 Ubuntu 24.04、项目指定的 Node.js 和 pnpm 版本，仓库权限为只读，不执行部署。
+
+`business` 递归检出子模块、安装锁文件依赖和 Chromium，依次执行 `pnpm lint`、依赖安全审计和 `pnpm verify:baseline`。本地复核安全审计时使用同一命令。
 
 ```bash
 pnpm audit --registry=https://registry.npmjs.org --audit-level=high --json
 ```
 
-不使用 `continue-on-error` 或漏洞忽略列表。既有高危依赖未处理时，业务作业会失败；公网开放前必须修复或明确记录风险。最终 `merge-gate` 始终汇总 `business` 结果，仅 `success` 放行，失败、取消、跳过或缺失均返回非零退出码。仓库分支保护/Ruleset 应将必需状态检查设为 `merge-gate`，并启用通过 PR 合并；只添加工作流不会自动修改 GitHub 的远程保护设置。移除旧的 `acceptance`、`dependency-security` 必需项前应确认新的检查已在 PR 上实际运行。远程尚未运行的新配置不能视为已通过。
+高危及以上漏洞会阻断检查。工作流不使用漏洞忽略列表或 `continue-on-error`。`merge-gate` 仅在 `business` 成功时放行。若要强制通过 PR 合并并要求 `merge-gate` 成功，需在 GitHub 分支保护或 Ruleset 中单独配置。直接推送 `main` 时，CI 在推送后运行。
+
+失败时先查看 `artifacts/baseline/summary.json` 和对应步骤日志。业务浏览器报告与失败诊断位于 `artifacts/e2e/`，手动视觉结果位于 `artifacts/visual/`。CI 将指定的业务验收结果、安全审计报告和覆盖率产物保留 14 天，不上传测试邮箱、数据库、Session、`.env` 或真实上传文件。
+
+## 部署与安全
+
+- 生产环境使用 `NODE_ENV=production`。先用 `pnpm build:web` 构建前端，再由 Web 服务器提供 `frontend/dist/`，为前端路由配置 `index.html` 回退。`pnpm start` 只启动 Express API。将 `/api/*` 和 `/health` 转发到后端，避免 API 错误被替换成前端页面。
+- 公网只提供 HTTPS，HTTP 仅用于跳转。配置正式站点的 `PUBLIC_ORIGIN`，按实际代理层数设置 `TRUST_PROXY_HOPS`。Node 仅监听回环地址或受保护网络，单机生产 Redis 使用回环地址。不要直接暴露数据库、Session Store、`storage/` 或内部服务端口。
+- 生产 Session Cookie 启用 Secure、HttpOnly 和合适的 SameSite 策略。保留 CSRF、同源 CORS、分级限流、安全响应头、上传校验与失败清理，错误响应及日志须脱敏。
+- 管理员在公网开放前必须启用 [TOTP 两步验证](docs/security/two-factor.md)，妥善保存恢复码。上线前需单独验证邮件激活、密码找回、反向代理和 Redis 连接。
+
+## 文档
+
+- [技术路线图](open-music-club-technical-roadmap.md) · [代码与协作规范](docs/coding-standards.md) · [前端架构与开发指南](docs/frontend-architecture.md)
+- [申请审核与自动激活](docs/application-activation.md) · [两步验证与密码恢复](docs/security/two-factor.md)
+- [音乐足迹功能说明](docs/music-footprint-integration.md) · [乐笺邮局](docs/post-office.md)
+- [部署测试方案](docs/deployment-test-plan.md)（海外 Nginx、国内 Express、WireGuard 的规划方案） · [修改记录](docs/修改记录.md)
 
 ## 开源协议与基础开源项目
 
@@ -151,17 +266,3 @@ Open Music Club 自有代码采用 [MIT License](LICENSE)。以下子模块、�
 | [Aceternity UI](https://ui.aceternity.com/registry/draggable-card-demo-2.json) | 歌单拖拽卡片和导航搜索输入分别参考 `draggable-card-demo-2` 和 `gooey-input-demo`，本站适配源码在 `frontend/src/shared/react/aceternity/`。仓库记录了注册源和改造范围，未随附对应上游许可证。 [前端架构说明](docs/frontend-architecture.md) · [注册配置](components.json) |
 
 核心依赖包括 MIT 许可的 Express、better-sqlite3、bcrypt、Redis 客户端、otplib、React、React Router、Vite、Three.js、Radix Slider、Motion、Liquid Glass React 和 music-metadata，以及 Apache-2.0 许可的 TypeScript 与 Playwright。包名和版本范围见[根清单](package.json)和[前端清单](frontend/package.json)，具体分发条款以实际依赖版本随附的许可证为准。
-
-## 文档
-
-- [技术路线图](open-music-club-technical-roadmap.md) — 当前状态、功能边界、未完成事项与后续计划。
-- [代码与协作规范](docs/coding-standards.md)
-- [开源协议 (MIT)](LICENSE)
-- [前端架构与开发指南](docs/frontend-architecture.md) — 目录、React 生命周期、音频/队列/主题契约。
-- [申请审核与自动激活](docs/application-activation.md) — 申请、邮件配置、激活、接口与验收边界。
-- [部署测试方案](docs/deployment-test-plan.md) — 海外 Nginx、国内 Express、WireGuard 方案（未部署）。
-- [音乐足迹功能说明](docs/music-footprint-integration.md)
-- [两步验证与密码恢复](docs/security/two-factor.md)
-- [修改记录](docs/修改记录.md)
-
-安全底线：公网 HTTPS、Secure/HttpOnly/SameSite Cookie、CSRF 与同源 CORS、分级限流、精确 `trust proxy`、上传校验与失败清理、错误和日志脱敏；数据库、Session、存储和内部端口不得直接暴露。
