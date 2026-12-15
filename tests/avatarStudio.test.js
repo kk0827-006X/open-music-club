@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { beforeEach, afterEach, it } = require('node:test');
+const { once } = require('node:events');
 const request = require('supertest');
 const bcrypt = require('bcrypt');
 const session = require('express-session');
@@ -21,9 +22,30 @@ const CONFIG = {
 };
 const QUIET = { info() {}, warn() {}, error() {} };
 const ORIGIN = 'https://music.example.com';
-let app, owner, other, context, otherContext;
+let app, server, owner, other, context, otherContext;
+
+// 同一实例的请求共用一个回环监听地址，避免逐请求创建并关闭临时监听。
+async function listen(instance) {
+  const listener = instance.listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  return listener;
+}
+
+async function dispose(instance, listener) {
+  try {
+    if (listener?.listening) await listener[Symbol.asyncDispose]();
+  } finally {
+    instance.locals.sessionStore.stopInterval?.();
+    instance.locals.database.close();
+  }
+}
+
 async function login(agent, email = 'owner@example.com') {
-  return agent.post('/api/auth/login').send({ email, password: 'test-password' }).expect(200);
+  return agent
+    .post('/api/auth/login')
+    .send({ email, password: 'test-password' })
+    .expect('X-Request-Id', /.+/)
+    .expect(200);
 }
 beforeEach(async () => {
   app = createApp({
@@ -42,16 +64,19 @@ beforeEach(async () => {
       status: 'active',
       mustChangePassword: false,
     });
-  owner = request.agent(app);
-  other = request.agent(app);
+  server = await listen(app);
+  owner = request.agent(server);
+  other = request.agent(server);
   await login(owner);
   await login(other, 'other@example.com');
-  context = (await owner.get('/api/avatar-studio').expect(200)).body.context;
-  otherContext = (await other.get('/api/avatar-studio').expect(200)).body.context;
+  const first = await owner.get('/api/avatar-studio').expect(200);
+  const second = await other.get('/api/avatar-studio').expect(200);
+  assert.notEqual(first.body.viewerId, second.body.viewerId);
+  context = first.body.context;
+  otherContext = second.body.context;
 });
-afterEach(() => {
-  app.locals.database.close();
-  app.locals.sessionStore.stopInterval?.();
+afterEach(async () => {
+  await dispose(app, server);
 });
 async function save(name = '音乐小人', config = CONFIG) {
   return (
@@ -199,7 +224,7 @@ it('密码阶段和被停用账号不能读写工坊', async () => {
 });
 
 it('首次建立工坊上下文时数据库异常也返回脱敏错误，不逃逸异步 Session 回调', async () => {
-  const fresh = request.agent(app);
+  const fresh = request.agent(server);
   await login(fresh);
   app.locals.database.exec('DROP TABLE avatar_outfits');
   const failed = await fresh.get('/api/avatar-studio').expect(500);
@@ -217,7 +242,9 @@ it('公网接口继承 HTTPS、Secure Cookie、CSRF、CORS 与错误脱敏', asy
       createRateLimitStore: () => new MemoryStore(),
     },
   });
+  let secureServer;
   try {
+    secureServer = await listen(secure);
     createUser(secure.locals.database, {
       email: 'owner@example.com',
       nickname: '测试',
@@ -227,20 +254,20 @@ it('公网接口继承 HTTPS、Secure Cookie、CSRF、CORS 与错误脱敏', asy
       mustChangePassword: false,
     });
     const https = (op) => op.set('X-Forwarded-Proto', 'https').set('Origin', ORIGIN);
-    const token = await https(request(secure).get('/api/security/csrf-token')).expect(200);
-    const logged = await https(request(secure).post('/api/auth/login'))
+    const token = await https(request(secureServer).get('/api/security/csrf-token')).expect(200);
+    const logged = await https(request(secureServer).post('/api/auth/login'))
       .set('Cookie', token.headers['set-cookie'][0].split(';')[0])
       .set('X-CSRF-Token', token.body.csrfToken)
       .send({ email: 'owner@example.com', password: 'test-password' })
       .expect(200);
     assert.match(logged.headers['set-cookie'][0], /Secure; HttpOnly|HttpOnly; Secure/);
     const cookie = logged.headers['set-cookie'][0].split(';')[0];
-    const read = await https(request(secure).get('/api/avatar-studio'))
+    const read = await https(request(secureServer).get('/api/avatar-studio'))
       .set('Cookie', cookie)
       .expect(200);
     assert.equal(read.headers['cache-control'], 'no-store');
     assert.ok(read.headers['strict-transport-security']);
-    const csrf = await https(request(secure).get('/api/security/csrf-token'))
+    const csrf = await https(request(secureServer).get('/api/security/csrf-token'))
       .set('Cookie', cookie)
       .expect(200);
     const routes = [
@@ -250,31 +277,30 @@ it('公网接口继承 HTTPS、Secure Cookie、CSRF、CORS 与错误脱敏', asy
       ['post', '/outfits/1/current'],
     ];
     for (const [method, route] of routes)
-      await https(request(secure)[method](`/api/avatar-studio${route}`))
+      await https(request(secureServer)[method](`/api/avatar-studio${route}`))
         .set('Cookie', cookie)
         .send({ context: read.body.context })
         .expect(403);
-    await request(secure)
+    await request(secureServer)
       .get('/api/avatar-studio')
       .set('Cookie', cookie)
       .set('X-Forwarded-Proto', 'https')
       .set('Origin', 'https://evil.example')
       .expect(403);
-    await https(request(secure).post('/api/avatar-studio/outfits'))
+    await https(request(secureServer).post('/api/avatar-studio/outfits'))
       .set('Cookie', cookie)
       .set('X-CSRF-Token', csrf.body.csrfToken)
       .send({ context: read.body.context, name: '安全形象', config: CONFIG })
       .expect(201);
     secure.locals.database.exec('DROP TABLE avatar_outfits');
-    const failed = await https(request(secure).get('/api/avatar-studio'))
+    const failed = await https(request(secureServer).get('/api/avatar-studio'))
       .set('Cookie', cookie)
       .expect(500);
     assert.ok(failed.body.requestId);
     assert.doesNotMatch(JSON.stringify(failed.body), /SQLITE|avatar_outfits|stack|database\.js/);
-    await request(secure).get('/api/avatar-studio').expect(308);
+    await request(secureServer).get('/api/avatar-studio').expect(308);
   } finally {
-    secure.locals.database.close();
-    secure.locals.sessionStore.stopInterval?.();
+    await dispose(secure, secureServer);
   }
 });
 
@@ -291,7 +317,9 @@ it('工坊写入复用按用户的个人数据限流，其他账号及读取不�
       },
     },
   });
+  let limitedServer;
   try {
+    limitedServer = await listen(limited);
     for (const email of ['owner@example.com', 'other@example.com'])
       createUser(limited.locals.database, {
         email,
@@ -301,12 +329,12 @@ it('工坊写入复用按用户的个人数据限流，其他账号及读取不�
         status: 'active',
         mustChangePassword: false,
       });
-    const first = request.agent(limited),
-      second = request.agent(limited);
+    const first = request.agent(limitedServer),
+      second = request.agent(limitedServer);
     await login(first);
     await login(second, 'other@example.com');
-    const a = (await first.get('/api/avatar-studio')).body.context,
-      b = (await second.get('/api/avatar-studio')).body.context;
+    const a = (await first.get('/api/avatar-studio').expect(200)).body.context,
+      b = (await second.get('/api/avatar-studio').expect(200)).body.context;
     await first
       .post('/api/avatar-studio/outfits')
       .send({ context: a, name: '首个', config: CONFIG })
@@ -321,7 +349,6 @@ it('工坊写入复用按用户的个人数据限流，其他账号及读取不�
       .send({ context: b, name: '其他账号', config: CONFIG })
       .expect(201);
   } finally {
-    limited.locals.database.close();
-    limited.locals.sessionStore.stopInterval?.();
+    await dispose(limited, limitedServer);
   }
 });
