@@ -528,6 +528,16 @@ it('音乐小人对合成音频提取特征，十二种风格的穿搭符合保�
   const samples = Float32Array.from({ length: 44100 }, (_, i) => Math.sin(i * 0.1) * 0.4);
   const result = musicOutfit(samples, 22050, 1);
   assert.ok(weights.classes.some((item) => item.name === result.label));
+  assert.deepEqual(Object.keys(result.features), weights.featureOrder);
+  assert.ok(Object.values(result.features).every((n) => n >= 0 && n <= 1));
+  assert.equal(result.probabilities.length, 12);
+  assert.ok(
+    Math.abs(result.probabilities.reduce((sum, item) => sum + item.probability, 0) - 1) < 1e-8,
+  );
+  assert.equal(result.fallback, result.probabilities[0].probability < 0.3);
+  const final = new Map(result.decisions.map((decision) => [decision.key, decision.value]));
+  assert.equal(final.size, 6);
+  for (const [key, value] of final) assert.equal(result.avatar[key], value);
   assert.throws(() => musicOutfit(new Float32Array(44100), 22050, 1));
   for (const entry of knowledge.entries) {
     const { avatar } = generateOutfit(entry.features, entry.style, { salt: 2 });
@@ -551,5 +561,9 @@ it('未播放时音乐换装保留草稿且不请求音频', async () => {
     await h.click('.auto-stage-card button');
     assert.match(h.require('[role="alert"]').textContent, /先在播放器/);
     assert.equal(h.query('.recent-row'), null);
+    await h.click('[data-avatar-tab="music"]');
+    await h.click('.music-avatar button');
+    assert.match(h.require('[role="alert"]').textContent, /先在播放器/);
+    assert.equal(h.query('.music-bar'), null);
   });
 });

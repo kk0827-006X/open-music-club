@@ -2,15 +2,21 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createAvatarClient } from '../../services/avatar-studio.ts';
 import { AvatarArtwork } from './AvatarArtwork.tsx';
+import { MusicAvatarView } from './MusicAvatarView.tsx';
 import { AvatarEditor } from './AvatarEditor.tsx';
 import { AvatarAutoView, type RecentOutfit } from './AvatarAutoView.tsx';
 import { AvatarSaveDialog } from './AvatarSaveDialog.tsx';
 import { OutfitLibrary } from './OutfitLibrary.tsx';
 import { useAvatarStudio } from './use-avatar-studio.ts';
-import { applyMusicOutfit, useSongOutfit, type SongInput } from './music/use-song-outfit.ts';
+import {
+  applyMusicOutfit,
+  useSongOutfit,
+  type SongInput,
+  type SongAnalysis,
+} from './music/use-song-outfit.ts';
 import { catalog, slots, randomOutfit, type AvatarConfig, type Slot } from './model.ts';
 
-type Tab = 'manual' | 'auto' | 'saved';
+type Tab = 'manual' | 'auto' | 'music' | 'saved';
 const views = {
   manual: {
     title: '换装工坊',
@@ -21,6 +27,11 @@ const views = {
     title: '自动换装',
     english: 'Auto Styling',
     sub: '选择风格预设，或跟随播放器当前歌曲生成搭配',
+  },
+  music: {
+    title: '音乐小人',
+    english: 'Music Avatar',
+    sub: '从歌曲的节奏与音色，看懂这套穿搭的由来',
   },
   saved: {
     title: '我的形象',
@@ -48,8 +59,11 @@ function AvatarWorkroom({
   const { session, config, setConfig, name, setName, busy, notice, feedbackError } = studio;
   const theme = catalog.themes.find((item) => item.id === config.theme)!;
   const [musicLabel, setMusicLabel] = useState('');
-  const music = useSongOutfit(song, ({ avatar, label }, title) => {
+  const [analysis, setAnalysis] = useState<SongAnalysis | null>(null);
+  const music = useSongOutfit(song, (result, title) => {
+    const { avatar, label } = result;
     const next = applyMusicOutfit(config, avatar, locks, keepTheme);
+    setAnalysis({ ...result, config: next, title, locks, keepTheme });
     setMusicLabel(label);
     remember(next, label, '《' + title + '》 · ' + label + '风格');
   });
@@ -110,7 +124,7 @@ function AvatarWorkroom({
             </div>
           </div>
           <p className="nav-group-label">Styling</p>
-          {(['manual', 'auto', 'saved'] as const).map((value) => (
+          {(['manual', 'auto', 'music', 'saved'] as const).map((value) => (
             <Fragment key={value}>
               {value === 'saved' && <p className="nav-group-label">Library</p>}
               <button
@@ -142,7 +156,9 @@ function AvatarWorkroom({
                           ? 'M8 3l4 2 4-2 3 2-2 3-1-.6V21H8V7.4L7 8 5 5z'
                           : value === 'auto'
                             ? 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1'
-                            : 'M6 3h12a1 1 0 011 1v17l-7-4.5L5 21V4a1 1 0 011-1z'
+                            : value === 'music'
+                              ? 'M9 17V5l12-3v12M9 9l12-3M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
+                              : 'M6 3h12a1 1 0 011 1v17l-7-4.5L5 21V4a1 1 0 011-1z'
                       }
                     />
                     {value === 'auto' && <circle cx="12" cy="12" r="3.2" />}
@@ -217,6 +233,14 @@ function AvatarWorkroom({
                 setMusicLabel(item.label);
                 setCaption(item.label + ' · 已套用最近方案');
               }}
+            />
+          )}
+          {tab === 'music' && (
+            <MusicAvatarView
+              config={config}
+              analysis={analysis?.config === config ? analysis : null}
+              music={music}
+              disabled={busy}
             />
           )}
           {tab === 'saved' && (

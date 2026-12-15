@@ -4,7 +4,26 @@ import { catalog, slots, type AvatarConfig, type Slot } from '../model.ts';
 
 type Source = { track: MusicItem; src: string; duration: number };
 type Samples = { pcm: Float32Array; sampleRate: number };
-type Result = { avatar: Omit<AvatarConfig, 'head'>; label: string };
+type Result = {
+  avatar: Omit<AvatarConfig, 'head'>;
+  label: string;
+  features: Record<string, number>;
+  bpm: number;
+  probabilities: { id: string; name: string; probability: number }[];
+  fallback: boolean;
+  decisions: {
+    key: 'top' | 'bottom' | 'shoes' | 'accessory' | 'hair' | 'theme';
+    slot: string;
+    value: string;
+    why: string;
+  }[];
+};
+export type SongAnalysis = Result & {
+  config: AvatarConfig;
+  title: string;
+  locks: Slot[];
+  keepTheme: boolean;
+};
 export interface SongInput {
   player: {
     analysisSource(): Source | null;

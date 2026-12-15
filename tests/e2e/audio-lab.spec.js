@@ -138,6 +138,7 @@ test('音乐换装取消旧歌曲分析，使用新歌生成预览且不打断�
   );
   await page.locator('[data-user-tab="avatar"]').click();
   await page.locator('[data-avatar-tab="auto"]').click();
+  await page.locator('[data-lock="top"]').click();
   const button = page.getByRole('button', { name: '用当前歌曲生成穿搭' });
   const studio = page.locator('[data-avatar-studio]');
   let release;
@@ -165,6 +166,24 @@ test('音乐换装取消旧歌曲分析，使用新歌生成预览且不打断�
   await expect(studio.locator('[role="status"].auto-caption')).toContainText('迁移曲目 3');
   await expect(studio.locator('.recent-row')).toHaveCount(1);
   await expect(studio.locator('[role="alert"]')).toHaveCount(0);
+  await studio.locator('[data-avatar-tab="music"]').click();
+  await expect(studio.getByRole('status')).toContainText('迁移曲目 3');
+  await expect(studio.locator('.music-features .music-bar')).toHaveCount(8);
+  await expect(studio.locator('.music-ranking .music-bar')).toHaveCount(4);
+  await expect(studio.locator('.music-reasons dt')).toHaveCount(6);
+  await expect(studio.locator('.music-reasons')).toContainText('已锁定');
+  await expect(studio.locator('.music-reasons')).toContainText('已保留原配色');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await button.click();
+  await expect(studio.locator('.music-features')).toContainText('BPM');
+  expect(
+    await studio.locator('.music-avatar').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await studio.locator('[data-avatar-tab="auto"]').click();
+  await expect(studio.locator('.recent-row')).toHaveCount(2);
+  await studio.locator('[data-preset="stage"]').click();
+  await studio.locator('[data-avatar-tab="music"]').click();
+  await expect(studio.locator('.music-bar')).toHaveCount(0);
   expect(await page.evaluate(() => window.__migrationAudios.map((audio) => audio.paused))).toEqual([
     false,
   ]);

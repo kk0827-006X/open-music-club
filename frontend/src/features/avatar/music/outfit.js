@@ -12,11 +12,17 @@ export function musicOutfit(pcm, sampleRate, salt) {
   const features = weights.featureOrder.map((key) => summary[key]);
   const prediction = predict(weights, features);
   // 第一名不足三成时，用知识库中距离最近的样本选择风格。
-  const id =
-    prediction.confidence < 0.3
-      ? nearest(knowledge.entries, features).entry.style
-      : prediction.top.id;
+  const fallback = prediction.confidence < 0.3;
+  const id = fallback ? nearest(knowledge.entries, features).entry.style : prediction.top.id;
   const style = weights.classes.find((item) => item.id === id);
-  const { avatar } = generateOutfit(features, id, { salt });
-  return { avatar, label: style.name };
+  const { avatar, decisions } = generateOutfit(features, id, { salt });
+  return {
+    avatar,
+    label: style.name,
+    decisions,
+    fallback,
+    features: Object.fromEntries(weights.featureOrder.map((key) => [key, summary[key]])),
+    bpm: summary.raw.bpm,
+    probabilities: prediction.probabilities,
+  };
 }
