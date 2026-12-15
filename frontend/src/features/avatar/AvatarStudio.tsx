@@ -9,6 +9,7 @@ import { AvatarSaveDialog } from './AvatarSaveDialog.tsx';
 import { OutfitLibrary } from './OutfitLibrary.tsx';
 import { useAvatarStudio } from './use-avatar-studio.ts';
 import {
+  adjustAnalysis,
   applyMusicOutfit,
   useSongOutfit,
   type SongInput,
@@ -59,11 +60,27 @@ function AvatarWorkroom({
   const { session, config, setConfig, name, setName, busy, notice, feedbackError } = studio;
   const theme = catalog.themes.find((item) => item.id === config.theme)!;
   const [musicLabel, setMusicLabel] = useState('');
-  const [analysis, setAnalysis] = useState<SongAnalysis | null>(null);
+  const [original, setOriginal] = useState<SongAnalysis | null>(null);
+  const [preview, setPreview] = useState<SongAnalysis | null>(null);
+  const analysis =
+    preview?.config === config ? preview : original?.config === config ? original : null;
+
+  function adjust(features: Record<string, number> | null) {
+    if (!original || !analysis || busy) return;
+    const next = features ? adjustAnalysis(original, features, config, locks, keepTheme) : original;
+    setPreview(next === original ? null : next);
+    setConfig(next.config);
+    setMusicLabel(next.label);
+    setCaption(
+      '《' + next.title + '》 · ' + next.label + '风格' + (next === original ? '' : ' · 手动调节'),
+    );
+  }
+
   const music = useSongOutfit(song, (result, title) => {
     const { avatar, label } = result;
     const next = applyMusicOutfit(config, avatar, locks, keepTheme);
-    setAnalysis({ ...result, config: next, title, locks, keepTheme });
+    setPreview(null);
+    setOriginal({ ...result, config: next, title, locks, keepTheme });
     setMusicLabel(label);
     remember(next, label, '《' + title + '》 · ' + label + '风格');
   });
@@ -238,7 +255,9 @@ function AvatarWorkroom({
           {tab === 'music' && (
             <MusicAvatarView
               config={config}
-              analysis={analysis?.config === config ? analysis : null}
+              analysis={analysis}
+              edited={analysis !== null && analysis !== original}
+              onAdjust={adjust}
               music={music}
               disabled={busy}
             />

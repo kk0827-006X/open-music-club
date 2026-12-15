@@ -567,3 +567,31 @@ it('未播放时音乐换装保留草稿且不请求音频', async () => {
     assert.equal(h.query('.music-bar'), null);
   });
 });
+
+it('音乐小人调节复用原种子，保留锁定部件并可精确恢复原分析', async () => {
+  const { outfitFromFeatures } = await import('../frontend/src/features/avatar/music/outfit.js');
+  const { adjustAnalysis, applyMusicOutfit } =
+    await import('../frontend/src/features/avatar/music/use-song-outfit.ts');
+  const { defaultConfig } = await load();
+  const { featureOrder } = require('../frontend/src/features/avatar/music/weights.json');
+  const features = Object.fromEntries(featureOrder.map((key) => [key, key === 'mode' ? 0 : 0.5]));
+  const result = outfitFromFeatures(features, 42);
+  const config = applyMusicOutfit(defaultConfig, result.avatar, [], false);
+  const original = { ...result, title: '测试曲目', config, locks: [], keepTheme: false };
+  const snapshot = structuredClone(original);
+  const adjust = (values) => adjustAnalysis(original, values, config, ['top', 'head'], true);
+  for (const key of featureOrder) {
+    const values = { ...features, [key]: 1 };
+    const next = adjust(values);
+    assert.deepEqual(next, adjust(values));
+    assert.notDeepEqual(next.probabilities, result.probabilities);
+    assert.equal(next.bpm, key === 'bpm' ? 180 : 120);
+    assert.equal(next.salt, 42);
+    assert.ok(validateConfig(next.config));
+    for (const field of ['top', 'hair', 'skin', 'theme'])
+      assert.equal(next.config[field], config[field]);
+  }
+  for (const energy of [-1, 2, NaN, Infinity]) assert.throws(() => adjust({ ...features, energy }));
+  assert.equal(adjust({ ...features }), original);
+  assert.deepEqual(original, snapshot);
+});

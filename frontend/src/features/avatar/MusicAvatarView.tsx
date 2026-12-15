@@ -70,11 +70,15 @@ function Reasons({ analysis }: { analysis: SongAnalysis }) {
 export function MusicAvatarView({
   config,
   analysis,
+  edited,
+  onAdjust,
   music,
   disabled,
 }: {
   config: AvatarConfig;
   analysis: SongAnalysis | null;
+  edited: boolean;
+  onAdjust: (features: Record<string, number> | null) => void;
   music: ReturnType<typeof useSongOutfit>;
   disabled: boolean;
 }) {
@@ -109,8 +113,9 @@ export function MusicAvatarView({
         <div className="music-panels">
           <section className="auto-panel panel-head">
             <h2>
-              八维特征 <em>Audio</em>
+              八维特征 <em>{edited ? '手动调节' : '歌曲原值'}</em>
             </h2>
+            <p className="hint">拖动滑块可预览穿搭和风格变化，不会改变歌曲播放。</p>
             <div className="music-features">
               {Object.entries(features).map(([key, name]) => {
                 const value = analysis.features[key];
@@ -121,10 +126,36 @@ export function MusicAvatarView({
                       ? value
                         ? '大调'
                         : '小调'
-                      : value.toFixed(2);
-                return <Bar key={key} name={name} value={value} text={text} />;
+                      : value.toFixed(3);
+                return (
+                  <label key={key} className="music-bar">
+                    <span>{name}</span>
+                    <input
+                      type="range"
+                      aria-label={name}
+                      aria-valuetext={text}
+                      min={0}
+                      max={1}
+                      step={key === 'mode' ? 1 : 0.001}
+                      value={value}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        onAdjust({ ...analysis.features, [key]: event.currentTarget.valueAsNumber })
+                      }
+                    />
+                    <strong>{text}</strong>
+                  </label>
+                );
               })}
             </div>
+            <button
+              type="button"
+              className="btn"
+              disabled={disabled || !edited}
+              onClick={() => onAdjust(null)}
+            >
+              恢复歌曲原始特征
+            </button>
           </section>
           <section className="auto-panel panel-head">
             <h2>

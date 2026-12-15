@@ -9,7 +9,15 @@ export function musicOutfit(pcm, sampleRate, salt) {
   const summary = extractFeatures(pcm, sampleRate);
   if (!Number.isFinite(summary.raw.dbfs) || summary.raw.dbfs < -80)
     throw new Error('没有可分析的声音');
-  const features = weights.featureOrder.map((key) => summary[key]);
+  const values = Object.fromEntries(weights.featureOrder.map((key) => [key, summary[key]]));
+  return outfitFromFeatures(values, salt, summary.raw.bpm);
+}
+
+// 调节时只重算分类与搭配，沿用本次分析的随机种子。
+export function outfitFromFeatures(values, salt, bpm = Math.round(60 + values.bpm * 120)) {
+  const features = weights.featureOrder.map((key) => values[key]);
+  if (features.some((value) => !Number.isFinite(value) || value < 0 || value > 1))
+    throw new Error('音乐特征超出有效范围');
   const prediction = predict(weights, features);
   // 第一名不足三成时，用知识库中距离最近的样本选择风格。
   const fallback = prediction.confidence < 0.3;
@@ -21,8 +29,9 @@ export function musicOutfit(pcm, sampleRate, salt) {
     label: style.name,
     decisions,
     fallback,
-    features: Object.fromEntries(weights.featureOrder.map((key) => [key, summary[key]])),
-    bpm: summary.raw.bpm,
+    features: values,
+    bpm,
+    salt,
     probabilities: prediction.probabilities,
   };
 }

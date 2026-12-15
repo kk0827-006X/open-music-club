@@ -189,3 +189,49 @@ test('音乐换装取消旧歌曲分析，使用新歌生成预览且不打断�
   ]);
   expect(errors).toEqual([]);
 });
+
+test('音乐小人调节即刻更新，跨页保留预览，恢复不重复读取歌曲', async ({ page }) => {
+  const errors = await setup(page);
+  await page.locator('[data-user-tab="avatar"]').click();
+  const studio = page.locator('[data-avatar-studio]');
+  const open = (tab) => studio.locator('[data-avatar-tab="' + tab + '"]').click();
+  await open('music');
+  await studio.getByRole('button', { name: '用当前歌曲生成穿搭' }).click();
+  const sliders = studio.getByRole('slider');
+  await expect(sliders).toHaveCount(8);
+  const reset = studio.getByRole('button', { name: '恢复歌曲原始特征' });
+  await expect(reset).toBeDisabled();
+  const snapshot = async () => ({
+    values: await sliders.evaluateAll((nodes) => nodes.map((node) => node.value)),
+    ranking: await studio.locator('.music-ranking').textContent(),
+    reasons: await studio.locator('.music-reasons').textContent(),
+    image: await studio.getByRole('img', { name: '音乐小人预览', exact: true }).innerHTML(),
+  });
+  const original = await snapshot();
+  let streams = 0;
+  page.on('request', (request) => {
+    if (request.url().includes('/stream') && request.resourceType() === 'fetch') streams++;
+  });
+  const energy = studio.getByRole('slider', { name: '能量' });
+  await energy.press('Home');
+  const quiet = await snapshot();
+  await energy.press('End');
+  await expect(energy).toHaveValue('1');
+  const loud = await snapshot();
+  expect(loud.ranking).not.toBe(quiet.ranking);
+  expect(loud.image === quiet.image).toBe(false);
+  expect(loud.reasons).not.toBe(quiet.reasons);
+  await studio.getByRole('slider', { name: '调式' }).press('End');
+  await studio.getByRole('slider', { name: '节奏速度' }).press('Home');
+  await expect(studio.locator('.music-features')).toContainText('60 BPM');
+  await expect(studio.locator('.music-features')).toContainText('大调');
+  await open('auto');
+  await expect(studio.locator('.recent-row')).toHaveCount(1);
+  await expect(studio.locator('.auto-caption')).toContainText('手动调节');
+  await open('music');
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  expect(await snapshot()).toEqual(original);
+  expect(streams).toBe(0);
+  expect(errors).toEqual([]);
+});
