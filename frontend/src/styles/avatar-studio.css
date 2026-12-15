@@ -1873,3 +1873,65 @@
     column-gap: 16px;
   }
 }
+
+.avatar-studio-original .music-chat {
+  display: block;
+  padding: 16px 20px;
+  min-width: 0;
+  font-size: 13px;
+}
+.avatar-studio-original .music-chat summary {
+  font-family: var(--as-font-display);
+  font-size: 17px;
+  cursor: pointer;
+}
+.avatar-studio-original .music-chat small {
+  color: var(--as-ink-soft);
+  font-size: 11px;
+  margin-left: 6px;
+}
+.avatar-studio-original .music-chat [role='log'] {
+  max-height: 230px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 12px 0;
+}
+.avatar-studio-original .music-chat p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--as-bg-page);
+}
+.avatar-studio-original .music-chat [role='log'] div p:first-child {
+  margin-left: auto;
+  width: fit-content;
+  max-width: 90%;
+  background: var(--as-accent-bg);
+}
+.avatar-studio-original .music-quick,
+.avatar-studio-original .music-chat form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.avatar-studio-original .music-quick button,
+.avatar-studio-original .music-chat input {
+  border: 1px solid var(--as-border-strong);
+  border-radius: 14px;
+  background: var(--as-bg-card);
+  color: var(--as-ink);
+  font: inherit;
+  padding: 5px 10px;
+}
+.avatar-studio-original .music-quick button {
+  cursor: pointer;
+  font-size: 12px;
+}
+.avatar-studio-original .music-chat form {
+  margin-top: 12px;
+}
+.avatar-studio-original .music-chat input {
+  flex: 1;
+  min-width: 0;
+}

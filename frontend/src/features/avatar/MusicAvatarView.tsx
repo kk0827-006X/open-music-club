@@ -1,17 +1,8 @@
 import { AvatarArtwork } from './AvatarArtwork.tsx';
-import { catalog, type AvatarConfig } from './model.ts';
+import { MusicAssistant } from './MusicAssistant.tsx';
+import { features, reasons, type Adjust } from './music/assistant.ts';
+import type { AvatarConfig } from './model.ts';
 import type { SongAnalysis, useSongOutfit } from './music/use-song-outfit.ts';
-
-const features = {
-  bpm: '节奏速度',
-  energy: '能量',
-  dynamics: '动态范围',
-  mode: '调式',
-  lowRatio: '低频占比',
-  brightness: '明亮度',
-  flatness: '频谱平坦度',
-  onsetDensity: '起音密度',
-};
 
 function Bar({ name, value, text }: { name: string; value: number; text: string }) {
   return (
@@ -26,42 +17,18 @@ function Bar({ name, value, text }: { name: string; value: number; text: string 
 }
 
 function Reasons({ analysis }: { analysis: SongAnalysis }) {
-  const { config, decisions, keepTheme, locks } = analysis;
-  // 生成器可能为同一部件追加修正，只展示最终采用的决定。
-  const final = new Map(decisions.map((item) => [item.key, item]));
   return (
     <section className="auto-panel panel-head">
       <h2>
         穿搭依据 <em>Styling</em>
       </h2>
       <dl className="music-reasons">
-        {Array.from(final.values(), ({ key, slot, value, why }) => {
-          const id = config[key];
-          const name =
-            key === 'theme'
-              ? catalog.themes.find((item) => item.id === id)?.name
-              : key === 'hair'
-                ? catalog.hair.find((item) => item.id === id)?.name
-                : catalog.parts[key].find((item) => item.id === id)?.label;
-          const retained =
-            key === 'theme' ? keepTheme : locks.includes(key === 'hair' ? 'head' : key);
-          return (
-            <div key={key}>
-              <dt>
-                {slot} · {name ?? '未穿戴'}
-              </dt>
-              <dd>
-                {retained
-                  ? key === 'theme'
-                    ? '已保留原配色'
-                    : '已锁定，保留原搭配'
-                  : value === id
-                    ? why
-                    : '保留原搭配'}
-              </dd>
-            </div>
-          );
-        })}
+        {reasons(analysis).map(({ title, reason }) => (
+          <div key={title}>
+            <dt>{title}</dt>
+            <dd>{reason}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );
@@ -72,13 +39,15 @@ export function MusicAvatarView({
   analysis,
   edited,
   onAdjust,
+  onWorkshop,
   music,
   disabled,
 }: {
   config: AvatarConfig;
   analysis: SongAnalysis | null;
   edited: boolean;
-  onAdjust: (features: Record<string, number> | null) => void;
+  onAdjust: Adjust;
+  onWorkshop: () => void;
   music: ReturnType<typeof useSongOutfit>;
   disabled: boolean;
 }) {
@@ -111,6 +80,12 @@ export function MusicAvatarView({
       </aside>
       {analysis && !music.pending ? (
         <div className="music-panels">
+          <MusicAssistant
+            analysis={analysis}
+            onAdjust={onAdjust}
+            disabled={disabled}
+            onWorkshop={onWorkshop}
+          />
           <section className="auto-panel panel-head">
             <h2>
               八维特征 <em>{edited ? '手动调节' : '歌曲原值'}</em>

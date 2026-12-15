@@ -65,15 +65,32 @@ function AvatarWorkroom({
   const analysis =
     preview?.config === config ? preview : original?.config === config ? original : null;
 
-  function adjust(features: Record<string, number> | null) {
+  function adjust(features: Record<string, number> | null, reroll = false) {
     if (!original || !analysis || busy) return;
-    const next = features ? adjustAnalysis(original, features, config, locks, keepTheme) : original;
+    let next = original;
+    if (features) {
+      let salt = analysis.salt;
+      if (reroll) {
+        // 跳过锁定后与当前穿搭相同的结果，限制尝试次数。
+        for (let attempt = 0; attempt < 12; attempt++) {
+          next = adjustAnalysis(original, features, config, locks, keepTheme, ++salt);
+          if (
+            Object.keys(config).some(
+              (key) => config[key as keyof AvatarConfig] !== next.config[key as keyof AvatarConfig],
+            )
+          )
+            break;
+          if (attempt === 11) return;
+        }
+      } else next = adjustAnalysis(original, features, config, locks, keepTheme, salt);
+    }
     setPreview(next === original ? null : next);
     setConfig(next.config);
     setMusicLabel(next.label);
     setCaption(
       '《' + next.title + '》 · ' + next.label + '风格' + (next === original ? '' : ' · 手动调节'),
     );
+    return next;
   }
 
   const music = useSongOutfit(song, (result, title) => {
@@ -258,6 +275,7 @@ function AvatarWorkroom({
               analysis={analysis}
               edited={analysis !== null && analysis !== original}
               onAdjust={adjust}
+              onWorkshop={() => setTab('manual')}
               music={music}
               disabled={busy}
             />

@@ -49,11 +49,15 @@ export function adjustAnalysis(
   config: AvatarConfig,
   locks: Slot[],
   keepTheme: boolean,
+  salt = original.salt,
 ): SongAnalysis {
-  if (Object.keys(original.features).every((key) => features[key] === original.features[key]))
+  if (
+    salt === original.salt &&
+    Object.keys(original.features).every((key) => features[key] === original.features[key])
+  )
     return original;
   const bpm = features.bpm === original.features.bpm ? original.bpm : undefined;
-  const result = outfitFromFeatures(features, original.salt, bpm);
+  const result = outfitFromFeatures(features, salt, bpm);
   return {
     ...result,
     title: original.title,

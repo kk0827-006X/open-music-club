@@ -235,3 +235,62 @@ test('音乐小人调节即刻更新，跨页保留预览，恢复不重复读�
   expect(streams).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('音乐小人本地对话与滑块、预览、恢复和工坊联动', async ({ page }) => {
+  const errors = await setup(page);
+  await page.locator('[data-user-tab="avatar"]').click();
+  const studio = page.locator('[data-avatar-studio]');
+  await studio.locator('[data-avatar-tab="music"]').click();
+  await expect(studio.locator('.music-chat')).toHaveCount(0);
+  await studio.getByRole('button', { name: '用当前歌曲生成穿搭' }).click();
+  await studio.locator('.music-chat summary').click();
+  const input = studio.getByRole('textbox', { name: '向音乐小人提问' });
+  const log = studio.getByRole('log');
+  const send = async (text) => {
+    await input.fill(text);
+    await input.press('Enter');
+    await expect(input).toHaveValue('');
+  };
+  const energy = studio.getByRole('slider', { name: '能量' });
+  const original = await energy.inputValue();
+  const image = () => studio.getByRole('img', { name: '音乐小人预览', exact: true }).innerHTML();
+  const before = await image();
+  const requests = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/stream') || r.method() === 'POST') requests.push(r.url());
+  });
+  await send('怎么更像爵士？');
+  await expect(log).toContainText('变成爵士');
+  await expect(energy).toHaveValue(original);
+  await send('把能量调到 0.8');
+  await expect(energy).toHaveValue('0.8');
+  await energy.press('Home');
+  await send('提高能量');
+  await expect(energy).toHaveValue('0.1');
+  await send('变成摇滚');
+  await expect(log).toContainText('摇滚的参考特征');
+  const first = await image();
+  const rank = await studio.locator('.music-ranking').textContent();
+  await studio.getByRole('button', { name: '换一套', exact: true }).click();
+  expect((await image()) === first).toBe(false);
+  expect(await studio.locator('.music-ranking').textContent()).toBe(rank);
+  await send('为什么这么搭？');
+  await expect(log).toContainText('已保留原配色');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await send('<img src=x onerror=alert(1)>');
+  await expect(log.locator('img')).toHaveCount(0);
+  await expect(log).toContainText('没有识别');
+  await send('恢复原样');
+  await expect(energy).toHaveValue(original);
+  expect((await image()) === before).toBe(true);
+  expect(
+    await studio.locator('.music-avatar').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await input.fill('打开换装工坊');
+  await input.press('Enter');
+  await expect(studio).toHaveAttribute('data-avatar-view', 'manual');
+  await studio.locator('[data-avatar-tab="music"]').click();
+  await expect(studio.locator('.music-chat')).not.toContainText('没有识别');
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});

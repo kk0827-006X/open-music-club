@@ -595,3 +595,54 @@ it('音乐小人调节复用原种子，保留锁定部件并可精确恢复原�
   assert.equal(adjust({ ...features }), original);
   assert.deepEqual(original, snapshot);
 });
+
+it('本地助手区分建议和调整，解释回退、实际锁定和全部风格', async () => {
+  const { answer } = await import('../frontend/src/features/avatar/music/assistant.ts');
+  const { outfitFromFeatures } = await import('../frontend/src/features/avatar/music/outfit.js');
+  const { defaultConfig } = await load();
+  const { featureOrder, styles } = require('../frontend/src/features/avatar/music/knowledge.json');
+  const features = Object.fromEntries(featureOrder.map((key) => [key, key === 'mode' ? 1 : 0.5]));
+  const a = {
+    ...outfitFromFeatures(features, 10),
+    config: defaultConfig,
+    locks: ['top'],
+    keepTheme: true,
+    title: '测试歌曲',
+  };
+  const ask = (text) => answer(text, a);
+  assert.match(ask('为什么这么搭？').reply, /已锁定/);
+  assert.match(ask('为什么这么搭？').reply, /已保留原配色/);
+  assert.match(answer('什么风格？', { ...a, fallback: true }).reply, /最相近/);
+  for (const { name } of styles) {
+    assert.ok(ask(name + '概率多少？').reply.startsWith(name + '概率'));
+    assert.equal(ask('怎么更像' + name + '？').values, undefined);
+    const target = ask('变成' + name).values;
+    assert.deepEqual(Object.keys(target), featureOrder);
+    assert.ok([0, 1].includes(target.mode));
+    assert.equal(outfitFromFeatures(target, 10).probabilities.length, 12);
+    assert.equal(outfitFromFeatures(target, 10).label, name);
+  }
+  for (const text of [
+    '不要换一套',
+    '恢复原样？',
+    '把能量调到-1',
+    '能量调到1.2',
+    '切换到未知风格',
+    '提高亮度并降低低频',
+    '<img src=x>',
+    'constructor',
+    '把速度调到220 BPM',
+  ]) {
+    assert.equal(ask(text).values, undefined, text);
+  }
+  assert.match(ask('当前能量是多少？').reply, /0.500/);
+  assert.equal(ask('把能量调到 80%').values.energy, 0.8);
+  assert.equal(ask('BPM调到 150').values.bpm, 0.75);
+  assert.equal(ask('切换到小调').values.mode, 0);
+  assert.equal(ask('提高亮度').values.brightness, 0.6);
+  assert.equal(ask('降低低频').values.lowRatio, 0.4);
+  assert.equal(ask('恢复原样').values, null);
+  assert.equal(ask('换一套').reroll, true);
+  assert.equal(ask('打开换装工坊').workshop, true);
+  assert.equal(features.energy, 0.5);
+});
