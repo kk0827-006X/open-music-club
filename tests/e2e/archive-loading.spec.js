@@ -4,7 +4,7 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 const model = '**/assets/archive-cassette.glb';
 const root = '[data-album-archive]';
 
-test('欢迎动画时已请求模型，错误网页转入列表，重试复用会话并恢复三维', async ({ page }, info) => {
+test('欢迎动画时已请求模型，错误网页转入列表，重试复用会话并恢复三维', async ({ page }) => {
   let count = 0;
   await page.route(model, async (route) => {
     count++;
@@ -26,7 +26,6 @@ test('欢迎动画时已请求模型，错误网页转入列表，重试复用�
   await expect(list).toBeVisible();
   await expect(list).toContainText('模型文件不完整或格式有误');
   await expect(page.locator('[data-nav="settings"]')).toBeInViewport();
-  await page.screenshot({ path: info.outputPath('mobile-list.png') });
   expect(count).toBe(1);
   await list.locator('li button').first().tap();
   await expect(page.locator('[data-album-play]').first()).toBeEnabled();
@@ -44,7 +43,7 @@ test('欢迎动画时已请求模型，错误网页转入列表，重试复用�
   );
 });
 
-test('慢网显示下载阶段，手动切到列表后迟到模型不会覆盖页面', async ({ page }, info) => {
+test('慢网显示下载阶段，手动切到列表后迟到模型不会覆盖页面', async ({ page }) => {
   let finish;
   const held = new Promise((resolve) => {
     finish = resolve;
@@ -56,7 +55,6 @@ test('慢网显示下载阶段，手动切到列表后迟到模型不会覆盖�
   try {
     await mockWorkspace(page);
     await expect(page.locator('[data-load-stage="download"]')).toBeVisible();
-    await page.screenshot({ path: info.outputPath('mobile-progress.png') });
     await page.getByRole('button', { name: '直接使用二维列表' }).tap();
     await expect(page.locator('.archive-list')).toBeVisible();
   } finally {
