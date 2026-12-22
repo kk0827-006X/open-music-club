@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open Music Club · 连接中断</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eceae3;
+        --card: #f7f5ef;
+        --ink: #1a1b18;
+        --muted: #64635c;
+        --accent: #fe6215;
+        --border: rgba(26, 27, 24, 0.12);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      .panel {
+        width: min(440px, 100%);
+        padding: 36px 32px;
+        border-radius: 20px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        box-shadow: 0 18px 40px rgba(26, 27, 24, 0.08);
+        text-align: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: var(--ink);
+        color: #f7f5ef;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin-bottom: 18px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 14px;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+      .code {
+        display: inline-block;
+        margin-bottom: 22px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(26, 27, 24, 0.06);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      button {
+        appearance: none;
+        border: none;
+        border-radius: 999px;
+        padding: 11px 28px;
+        background: var(--ink);
+        color: #f7f5ef;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: transform 0.14s ease, background-color 0.14s ease;
+      }
+      button:hover {
+        background: var(--accent);
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <div class="badge" aria-hidden="true">OMC</div>
+      <h1>暂时无法连接到 Open Music Club</h1>
+      <p>请检查网络连接或服务状态后重试。窗口关闭时客户端仍可驻留在系统托盘。</p>
+      <div class="code" id="error-code" hidden></div>
+      <div>
+        <button id="retry-btn" type="button">重新连接</button>
+      </div>
+    </main>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code && /^-?\d{1,6}$/.test(code)) {
+        const el = document.getElementById('error-code');
+        el.textContent = '连接状态码：' + code;
+        el.hidden = false;
+      }
+      document.getElementById('retry-btn').addEventListener('click', () => {
+        if (window.omcDesktop && typeof window.omcDesktop.retryConnection === 'function') {
+          window.omcDesktop.retryConnection();
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "open-music-club-desktop",
+  "version": "0.11.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Open Music Club 桌面客户端（Electron 薄壳）",
+  "author": "Open Music Club",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dev:local": "OMC_DESKTOP_URL=http://127.0.0.1:5173 electron .",
+    "test": "node --test test/*.test.cjs",
+    "build:icons": "node scripts/generate-icons.mjs",
+    "build:mac": "electron-builder --mac dmg --config electron-builder.yml",
+    "build:win": "electron-builder --win nsis --config electron-builder.yml",
+    "pack:dir": "electron-builder --dir --config electron-builder.yml"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

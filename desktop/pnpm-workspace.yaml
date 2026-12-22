@@ -1,0 +1,13 @@
+packages:
+  - '.'
+
+allowBuilds:
+  electron: true
+  esbuild: true
+  # Windows 打包使用 NSIS 而非 Squirrel，无需执行 electron-winstaller 构建脚本。
+  electron-winstaller: false
+
+# 修复构建工具 electron-builder 传递依赖的高危漏洞，不进入客户端运行时。
+overrides:
+  'tar@<8.0.2': 8.1.12
+  'plist@<5.0.1': 5.2.2

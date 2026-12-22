@@ -54,3 +54,7 @@ docs/**/*.local.md
 # 邮局附件
 storage/post-attachments/*
 !storage/post-attachments/.gitkeep
+
+# 桌面端打包输出
+desktop/dist/
+desktop/release/

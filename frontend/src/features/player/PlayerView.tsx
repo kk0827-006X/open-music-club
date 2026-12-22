@@ -25,6 +25,7 @@ import { usePlayerVisibility } from './hooks/usePlayerVisibility.ts';
 import { usePlayerQueue } from './hooks/usePlayerQueue.ts';
 import { usePlayerLikes } from './hooks/usePlayerLikes.ts';
 import { usePlayerLyrics } from './hooks/usePlayerLyrics.ts';
+import { useMediaSession } from './hooks/useMediaSession.ts';
 import { CompactPlayer } from './CompactPlayer.tsx';
 import { ExpandedPlayer } from './ExpandedPlayer.tsx';
 
@@ -212,6 +213,17 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
       },
       onChooseQuality: (level) => void player.setQuality(level),
     };
+
+    useMediaSession({
+      track: activeTrack,
+      paused: state.paused,
+      following: Boolean(display.following),
+      previousDisabled: display.previousDisabled,
+      nextDisabled: display.nextDisabled,
+      togglePlayback: actions.togglePlayback,
+      playPrevious: actions.playPrevious,
+      playNext: actions.playNext,
+    });
 
     return (
       <>

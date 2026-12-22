@@ -1,0 +1,56 @@
+appId: xyz.webkk.openmusicclub
+productName: Open Music Club
+copyright: Copyright (c) 2026 Open Music Club
+asar: true
+
+directories:
+  output: dist
+  buildResources: assets
+
+files:
+  - src/**/*
+  - assets/icon.png
+  - assets/tray.png
+  - assets/tray@2x.png
+  - assets/trayTemplate.png
+  - assets/trayTemplate@2x.png
+  - package.json
+
+mac:
+  category: public.app-category.music
+  icon: assets/icon.icns
+  # 无付费苹果开发者证书时执行本地 ad-hoc 签名并关闭 hardenedRuntime，
+  # 既避免 Apple Silicon Team ID 校验闪退，又确保应用 ID 与麦克风 TCC 权限正常绑定。
+  identity: '-'
+  hardenedRuntime: false
+  entitlements: entitlements.mac.plist
+  entitlementsInherit: entitlements.mac.plist
+  target:
+    - target: dmg
+  extendInfo:
+    NSMicrophoneUsageDescription: Open Music Club 需要使用麦克风以支持音频实验室的听歌识曲与语音弹幕功能。
+
+dmg:
+  title: Open Music Club
+  icon: assets/icon.icns
+  artifactName: Open-Music-Club-${version}-${arch}.${ext}
+
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Open-Music-Club-Setup-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Open Music Club
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  deleteAppDataOnUninstall: false
