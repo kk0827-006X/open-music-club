@@ -12,7 +12,7 @@ Open Music Club 是面向受控成员的音乐共享与播放网站。你可以�
 
 **项目预览**　克隆仓库后，用浏览器打开根目录的 [website.html](website.html)，即可查看音乐库、发现页和音乐足迹的界面截图，无需启动服务。
 
-[核心功能](#核心功能) · [快速开始](#快速开始) · [网易云账号配置](#网易云账号配置) · [项目目录](#项目目录) · [常用命令](#常用命令) · [测试与 CI](#测试与-ci) · [部署与安全](#部署与安全) · [文档](#文档) · [授权与致谢](#开源协议与基础开源项目)
+[核心功能](#核心功能) · [快速开始](#快速开始) · [网易云账号配置](#网易云账号配置) · [项目目录](#项目目录) · [常用命令](#常用命令) · [测试与 CI](#测试与-ci) · [部署与安全](#部署与安全) · [文档索引](#文档) · [授权与致谢](#开源协议与基础开源项目)
 
 ## 核心功能
 
@@ -251,10 +251,22 @@ pnpm audit --registry=https://registry.npmjs.org --audit-level=high --json
 
 ## 文档
 
-- [技术路线图](open-music-club-technical-roadmap.md) · [代码与协作规范](docs/coding-standards.md) · [前端架构与开发指南](docs/frontend-architecture.md)
-- [申请审核与自动激活](docs/application-activation.md) · [两步验证与密码恢复](docs/security/two-factor.md)
-- [音乐足迹功能说明](docs/music-footprint-integration.md) · [乐笺邮局](docs/post-office.md)
-- [部署测试方案](docs/deployment-test-plan.md)（海外 Nginx、国内 Express、WireGuard 的规划方案） · [修改记录](docs/修改记录.md)
+| 用途 | 文档 | 主要内容 |
+| --- | --- | --- |
+| 启动项目 | [快速开始](#快速开始) · [网易云账号配置](#网易云账号配置) | 本地环境、管理员初始化、服务启动与音乐账号连接 |
+| 了解项目进度 | [技术路线图](open-music-club-technical-roadmap.md) | 已实现能力、待验收事项和后续计划 |
+| 从界面查源码 | [前端界面清单](docs/前端界面清单.md) | 按模块查找界面入口、主要组件和共用文件 |
+| 理解前端结构 | [前端架构与开发指南](docs/frontend-architecture.md) | 目录职责、依赖方向、组件生命周期与交互约束 |
+| 开发与协作 | [代码与协作规范](docs/coding-standards.md) · [Agent 协作规则](AGENTS.md) | 代码规范、任务分工、验收要求与 Git 工作流 |
+| 运行检查 | [常用命令](#常用命令) · [测试与 CI](#测试与-ci) | 本地测试、持续集成和失败排查 |
+| 成员申请 | [申请审核与自动激活](docs/application-activation.md) | 申请、审核、激活邮件配置与接口 |
+| 账号安全 | [两步验证与密码恢复](docs/security/two-factor.md) | 认证器绑定、恢复码、密码找回与管理员权限 |
+| 音乐足迹 | [音乐足迹功能说明](docs/music-footprint-integration.md) | 听歌记录、回忆卡片、分享权限与接口 |
+| 乐笺邮局 | [邮局模块说明](docs/post-office.md) | 信件与明信片、数据模型、前端结构和测试 |
+| 部署服务 | [部署与安全](#部署与安全) · [分区部署测试方案](docs/deployment-test-plan.md) | 生产部署要求，以及海外 Nginx、国内 Express 与 WireGuard 的规划方案 |
+| 追踪变更 | [更新日志](CHANGELOG.md) · [修改记录](docs/修改记录.md) | 按版本查看主要变化，按日期查找修复和验收记录 |
+| 核对授权 | [授权与致谢](#开源协议与基础开源项目) · [项目许可证](LICENSE) | 自有代码授权范围与第三方来源 |
+| 查阅组件许可 | [React Bits 来源](frontend/src/shared/react/react-bits/README.md)及[许可证](frontend/src/shared/react/react-bits/LICENSE.md) · [Rhine 档案墙许可证](frontend/src/rhine/LICENSE) · [入场动效许可证](frontend/src/rhine-motion/LICENSE) | 移植组件、三维档案墙与动效各自适用的条款 |
 
 ## 开源协议与基础开源项目
 
