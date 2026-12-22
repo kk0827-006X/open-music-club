@@ -98,30 +98,19 @@ function createNeteaseService({
     key: require(`${VENDOR_PACKAGE}/module/login_qr_key`),
     check: require(`${VENDOR_PACKAGE}/module/login_qr_check`),
   },
-  loginModule = require(`${VENDOR_PACKAGE}/module/login_cellphone`),
 } = {}) {
   let resolvedRequestClient = requestClient;
-  let loginPromise,
-    closed = false,
-    accountUnavailable = false;
-  let accountCookie = {},
-    accountEpoch = 0;
+  let closed = false;
+  let sessionStore;
   const qrMode = auth.mode === 'qrcode';
-  const accountMode = auth.mode === 'phone' || qrMode;
-  let sessionStore,
-    restored = false,
-    storageError = false;
   const unavailable = () => new Error('网易云账号暂不可用，请检查配置或上游验证要求');
 
-  function createInternalCookie() {
+  function createInternalCookie(account) {
     const cookie = {};
-    if (!accountMode && runtimeCredentials.anonymousToken) {
+    if (!account && runtimeCredentials.anonymousToken)
       cookie.MUSIC_A = runtimeCredentials.anonymousToken;
-    }
-    if (runtimeCredentials.deviceId) {
-      cookie.deviceId = runtimeCredentials.deviceId;
-    }
-    return { ...cookie, ...accountCookie };
+    if (runtimeCredentials.deviceId) cookie.deviceId = runtimeCredentials.deviceId;
+    return { ...cookie, ...account };
   }
 
   function client() {
@@ -147,50 +136,8 @@ function createNeteaseService({
     }
     return cookie;
   }
-  // 登录只允许服务器内部调用；不增加公开手机号/密码接口。失败结果也只缓存一次，避免触发反复登录。
-  function initialize() {
-    if (closed || initializationError) return Promise.reject(unavailable());
-    if (qrMode) {
-      if (!restored && sessionStore) {
-        restored = true;
-        try {
-          const cookie = sessionStore.load();
-          if (cookie) {
-            if (!validAccountCookie(cookie)) throw unavailable();
-            accountCookie = { ...cookie };
-            accountEpoch++;
-          }
-        } catch {
-          accountCookie = {};
-          storageError = true;
-        }
-      }
-      accountUnavailable = !accountCookie.MUSIC_U;
-      return Promise.resolve();
-    }
-    if (!accountMode) return Promise.resolve();
-    if (!loginPromise)
-      loginPromise = (async () => {
-        try {
-          const response = await loginModule(
-            {
-              phone: auth.phone,
-              password: auth.password,
-              countrycode: auth.countrycode,
-              cookie: createInternalCookie(),
-            },
-            client(),
-          );
-          const cookie = readCookies(response?.cookie);
-          if (closed || response?.body?.code !== 200 || !cookie.MUSIC_U) throw unavailable();
-          accountCookie = cookie;
-          accountEpoch++;
-        } catch {
-          accountUnavailable = true;
-          throw unavailable();
-        }
-      })();
-    return loginPromise;
+  async function initialize() {
+    if (closed || initializationError) throw unavailable();
   }
   function validAccountCookie(cookie) {
     return (
@@ -205,18 +152,26 @@ function createNeteaseService({
       )
     );
   }
-  function invalidateAccount() {
-    accountUnavailable = true;
-    accountCookie = {};
-    accountEpoch++;
-    if (qrMode && sessionStore) {
-      try {
-        sessionStore.clear();
-      } catch {
-        storageError = true;
-      }
+  function requireOwner(userId) {
+    if (!Number.isSafeInteger(userId) || userId <= 0 || !sessionStore || closed)
+      throw unavailable();
+  }
+
+  // 每次读取当前用户的快照。新密文或新内存对象都能使换号前的请求失效。
+  function snapshot(userId) {
+    if (!qrMode || userId === undefined) return {};
+    requireOwner(userId);
+    const version = sessionStore.read(userId);
+    if (version === undefined) return {};
+    try {
+      const cookie = sessionStore.decode(userId, version);
+      if (!validAccountCookie(cookie)) throw unavailable();
+      return { version, cookie };
+    } catch {
+      return { version, storageError: true };
     }
   }
+
   function publicBody(value) {
     if (Array.isArray(value)) return value.map(publicBody);
     if (!value || typeof value !== 'object') return value;
@@ -238,12 +193,13 @@ function createNeteaseService({
       if (!qrMode || sessionStore) return;
       sessionStore = store;
     },
-    accountStatus() {
+    accountStatus(userId) {
+      const state = snapshot(userId);
       return {
         mode: auth.mode,
-        connected: !accountUnavailable && Boolean(accountCookie.MUSIC_U),
+        connected: Boolean(state.cookie),
         storage: qrMode ? auth.storage : 'memory',
-        storageError,
+        storageError: Boolean(state.storageError),
       };
     },
     async requestQr(kind, key) {
@@ -257,68 +213,58 @@ function createNeteaseService({
         throw unavailable();
       }
     },
-    acceptQrCookies(headers) {
-      if (!qrMode || closed || !sessionStore) throw unavailable();
+    acceptQrCookies(userId, headers) {
+      requireOwner(userId);
       const cookie = readCookies(headers);
       if (!validAccountCookie(cookie)) throw unavailable();
-      sessionStore.save(cookie);
-      accountCookie = cookie;
-      accountEpoch++;
-      accountUnavailable = false;
-      restored = true;
-      storageError = false;
+      delete cookie.MUSIC_A;
+      sessionStore.save(userId, cookie);
     },
-    logoutQr() {
-      if (!qrMode) throw unavailable();
-      accountCookie = {};
-      accountEpoch++;
-      accountUnavailable = true;
-      restored = true;
-      try {
-        sessionStore?.clear();
-        storageError = false;
-      } catch {
-        storageError = true;
-        throw unavailable();
-      }
+    logoutQr(userId) {
+      requireOwner(userId);
+      sessionStore.clear(userId);
     },
     async close() {
       closed = true;
-      accountCookie = {};
-      accountEpoch++;
+      sessionStore?.close?.();
       await resolvedRequestClient?.close?.();
     },
-    async call(moduleName, parameters) {
-      if (closed) throw unavailable();
-      if (initializationError) {
-        throw new Error('网易云运行时不可用');
-      }
-
-      const moduleFunction = modules[moduleName];
-      if (!moduleFunction) {
-        throw new Error('网易云模块未在白名单中');
-      }
-
+    async call(moduleName, parameters, userId) {
       await initialize();
-      if (closed || accountUnavailable) throw unavailable();
-      const epoch = accountEpoch;
-      let moduleResponse;
-      try {
-        moduleResponse = await moduleFunction(
-          { ...parameters, cookie: createInternalCookie() },
-          client(),
-        );
-      } catch (error) {
-        if (accountMode && epoch === accountEpoch && [301, 405, 460, -462].includes(error?.code))
-          invalidateAccount();
-        throw new Error('网易云请求暂时不可用');
+      if (closed) throw unavailable();
+      if (!Object.hasOwn(modules, moduleName)) throw new Error('网易云模块未在白名单中');
+
+      const state = snapshot(userId);
+      const assertCurrent = () => {
+        if (
+          closed ||
+          (qrMode && userId !== undefined && sessionStore.read(userId) !== state.version)
+        )
+          throw unavailable();
+      };
+      async function request(account) {
+        let response, failureCode;
+        try {
+          response = await modules[moduleName](
+            { ...parameters, cookie: createInternalCookie(account) },
+            client(),
+          );
+        } catch (error) {
+          failureCode = error?.code;
+        }
+        assertCurrent();
+        const code = response?.body?.code ?? failureCode;
+        if (account && [301, 405, 460, -462].includes(code)) {
+          if (!sessionStore.invalidate(userId, state.version)) throw unavailable();
+          state.version = undefined;
+          // 登录过期时仅以游客身份重试一次。遇到风控则结束本次请求。
+          if (code === 301) return request();
+          throw unavailable();
+        }
+        if (!response || (qrMode && code !== 200)) throw unavailable();
+        return publicBody(response.body);
       }
-      if (closed || epoch !== accountEpoch) throw unavailable();
-      if (accountMode && moduleResponse?.body?.code !== 200) {
-        if ([301, 405, 460, -462].includes(moduleResponse?.body?.code)) invalidateAccount();
-        throw unavailable();
-      }
-      return publicBody(moduleResponse.body);
+      return request(state.cookie);
     },
   };
 }

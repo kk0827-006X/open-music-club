@@ -6,26 +6,32 @@ const failure = (status, message) => {
 };
 const ownerHash = (value) => createHash('sha256').update(value).digest('hex');
 function createNeteaseQrService({ database, neteaseService, auth, now = Date.now }) {
-  let pending = null,
-    closed = false;
+  const pending = new Map();
+  let closed = false;
+  function discard(userId, entry = pending.get(userId)) {
+    if (!entry || pending.get(userId) !== entry) return;
+    clearTimeout(entry.timer);
+    pending.delete(userId);
+  }
   const enabled = auth.mode === 'qrcode' && typeof neteaseService.configureQrStore === 'function';
   if (enabled) neteaseService.configureQrStore(createNeteaseSessionStore(database, auth));
   function available() {
     if (closed || !enabled) failure(503, '扫码登录未启用，请检查服务器配置');
   }
-  function current(sessionId, ticket) {
+  function current(userId, sessionId, ticket) {
     available();
-    if (!pending || pending.expiresAt <= now()) {
-      pending = null;
+    const entry = pending.get(userId);
+    if (!entry || entry.expiresAt <= now()) {
+      discard(userId);
       failure(410, '二维码已过期，请重新生成');
     }
-    if (pending.owner !== ownerHash(sessionId) || pending.ticket !== ticket)
+    if (entry.owner !== ownerHash(sessionId) || entry.ticket !== ticket)
       failure(403, '扫码会话不属于当前登录，请重新生成');
-    return pending;
+    return entry;
   }
   return {
-    status() {
-      const state = neteaseService.accountStatus?.() || {
+    status(userId) {
+      const state = neteaseService.accountStatus?.(userId) || {
         mode: auth.mode,
         connected: false,
         storage: 'memory',
@@ -33,10 +39,11 @@ function createNeteaseQrService({ database, neteaseService, auth, now = Date.now
       };
       return { success: true, enabled, ...state };
     },
-    async start(sessionId, signal) {
+    async start(userId, sessionId, signal) {
       available();
-      if (pending && pending.expiresAt > now() && pending.owner !== ownerHash(sessionId))
-        failure(409, '已有管理员正在扫码，请稍后再试');
+      const previous = pending.get(userId);
+      if (previous && previous.expiresAt > now() && previous.owner !== ownerHash(sessionId))
+        failure(409, '此账号已在其他设备扫码，请稍后再试');
       const entry = {
         owner: ownerHash(sessionId),
         ticket: randomBytes(24).toString('base64url'),
@@ -45,9 +52,12 @@ function createNeteaseQrService({ database, neteaseService, auth, now = Date.now
         busy: false,
         lastPoll: -Infinity,
       };
-      pending = entry;
+      discard(userId);
+      pending.set(userId, entry);
+      entry.timer = setTimeout(() => discard(userId, entry), 180000);
+      entry.timer.unref();
       const abort = () => {
-        if (pending === entry) pending = null;
+        discard(userId, entry);
       };
       signal?.addEventListener('abort', abort, { once: true });
       try {
@@ -60,7 +70,7 @@ function createNeteaseQrService({ database, neteaseService, auth, now = Date.now
         const image = await QRCode.toDataURL(
           `https://music.163.com/login?codekey=${encodeURIComponent(key)}`,
         );
-        if (closed || pending !== entry || entry.expiresAt <= now())
+        if (closed || pending.get(userId) !== entry || entry.expiresAt <= now())
           failure(409, '扫码操作已结束，请重新生成');
         return {
           success: true,
@@ -70,21 +80,21 @@ function createNeteaseQrService({ database, neteaseService, auth, now = Date.now
           state: 'waiting',
         };
       } catch (error) {
-        if (pending === entry) pending = null;
+        discard(userId, entry);
         if (error.qrError) throw error;
         failure(502, '二维码暂时无法生成，请稍后重试');
       } finally {
         signal?.removeEventListener('abort', abort);
       }
     },
-    async check(sessionId, ticket, authorize = async () => true, signal) {
-      const entry = current(sessionId, ticket);
+    async check(userId, sessionId, ticket, authorize = async () => true, signal) {
+      const entry = current(userId, sessionId, ticket);
       if (!entry.key || entry.busy || now() - entry.lastPoll < 2500)
         failure(429, '扫码状态查询过于频繁，请稍后再试');
       entry.busy = true;
       entry.lastPoll = now();
       const abort = () => {
-        if (pending === entry) pending = null;
+        discard(userId, entry);
       };
       signal?.addEventListener('abort', abort, { once: true });
       try {
@@ -93,24 +103,24 @@ function createNeteaseQrService({ database, neteaseService, auth, now = Date.now
           failure(410, '扫码操作已取消');
         }
         const result = await neteaseService.requestQr('check', entry.key);
-        if (closed || signal?.aborted || pending !== entry || entry.expiresAt <= now())
+        if (closed || signal?.aborted || pending.get(userId) !== entry || entry.expiresAt <= now())
           failure(410, '二维码已过期或已取消');
         if (!(await authorize())) {
-          if (pending === entry) pending = null;
-          failure(403, '管理员会话已失效，请重新登录');
+          discard(userId, entry);
+          failure(403, '网站会话已失效，请重新登录');
         }
-        if (closed || pending !== entry || entry.expiresAt <= now())
+        if (closed || pending.get(userId) !== entry || entry.expiresAt <= now())
           failure(410, '二维码已过期或已取消');
         const code = result?.body?.code;
         if (code === 801 || code === 802)
           return { success: true, state: code === 801 ? 'waiting' : 'confirming' };
-        pending = null;
+        discard(userId, entry);
         if (code === 800) return { success: true, state: 'expired' };
         if (code !== 803) failure(502, '扫码验证暂时不可用，请重新生成二维码');
-        neteaseService.acceptQrCookies(result.cookie);
+        neteaseService.acceptQrCookies(userId, result.cookie);
         return { success: true, state: 'connected' };
       } catch (error) {
-        if (pending === entry) pending = null;
+        discard(userId, entry);
         if (error.qrError) throw error;
         failure(502, '扫码验证暂时不可用，请重新生成二维码');
       } finally {
@@ -118,21 +128,27 @@ function createNeteaseQrService({ database, neteaseService, auth, now = Date.now
         signal?.removeEventListener('abort', abort);
       }
     },
-    cancel(sessionId, ticket) {
+    cancel(userId, sessionId, ticket) {
       available();
-      if (pending && pending.owner === ownerHash(sessionId) && pending.ticket === ticket)
-        pending = null;
+      const entry = pending.get(userId);
+      if (entry && entry.owner === ownerHash(sessionId) && entry.ticket === ticket)
+        discard(userId, entry);
       return { success: true };
     },
-    logout() {
+    logout(userId) {
       available();
-      pending = null;
-      neteaseService.logoutQr();
+      discard(userId);
+      neteaseService.logoutQr(userId);
       return { success: true };
+    },
+    forgetUser(userId) {
+      discard(userId);
+      // 加密行由外键级联删除，演示模式下还要释放内存里的凭据。
+      if (enabled && auth.storage === 'memory') neteaseService.logoutQr(userId);
     },
     close() {
       closed = true;
-      pending = null;
+      for (const id of pending.keys()) discard(id);
     },
   };
 }

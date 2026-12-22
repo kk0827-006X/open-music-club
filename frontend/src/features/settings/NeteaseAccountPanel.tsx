@@ -102,9 +102,7 @@ export function NeteaseAccountPanel() {
           ticket.current = null;
           setQr(null);
           setMessage(
-            result.state === 'connected'
-              ? '网易云账号已连接，全站共用此身份'
-              : '二维码已过期，请重新生成',
+            result.state === 'connected' ? '已连接你的网易云账号' : '二维码已过期，请重新生成',
           );
           await load(id);
         } else throw new Error('扫码状态异常，请重新生成二维码');
@@ -157,19 +155,19 @@ export function NeteaseAccountPanel() {
   return (
     <div className="two-factor-manager netease-account-panel" data-netease-account-panel>
       <h3 id="settings-section-title">网易云账号</h3>
-      <p>此账号供全站音乐请求共用，仅管理员可更换。网站登录与两步验证保持独立。</p>
+      <p>连接仅供你的站内账号使用，退出网站后仍会保留。未连接时可使用游客权限搜索和试听。</p>
       {account && (
         <>
           <p data-netease-connection>
             {account.connected ? '已连接' : '未连接'} ·{' '}
-            {account.storage === 'encrypted'
-              ? '服务器加密保存，重启可复用'
-              : '仅保存在内存，重启后重新扫码'}
+            {!account.enabled
+              ? '游客模式'
+              : account.storage === 'encrypted'
+                ? '服务器加密保存，重启可复用'
+                : '仅保存在内存，重启后重新扫码'}
           </p>
-          {!account.enabled && <p>服务器尚未启用扫码模式，请先完成配置。</p>}
-          {account.storageError && (
-            <p>保存的登录态无法恢复，请退出后重新扫码，或检查服务器密钥。</p>
-          )}
+          {!account.enabled && <p>服务器未启用扫码登录，当前仅可使用游客权限。</p>}
+          {account.storageError && <p>无法恢复已保存的连接，请重新扫码或联系管理员。</p>}
         </>
       )}
       {qr && (
@@ -194,13 +192,13 @@ export function NeteaseAccountPanel() {
         <button
           type="button"
           data-netease-logout
-          disabled={busy || !account?.enabled}
+          disabled={busy || !account?.enabled || (!account.connected && !account.storageError)}
           onClick={() => void act('logout')}
         >
-          退出网易云登录态（全站）
+          退出网易云登录
         </button>
       </div>
-      <p>退出会清除本站保存的登录态，不会退出手机 App。二维码过期或登录态失效后，需要重新扫码。</p>
+      <p>退出网易云会解除你在所有设备上的本站连接，其他成员和手机 App 不受影响。</p>
     </div>
   );
 }

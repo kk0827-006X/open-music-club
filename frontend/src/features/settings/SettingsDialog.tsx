@@ -146,7 +146,7 @@ export const SettingsDialog = forwardRef<
     </div>
   );
   const section = () => {
-    if (neteaseOpen && role === 'admin') return <NeteaseAccountPanel />;
+    if (neteaseOpen) return <NeteaseAccountPanel />;
     if (changingPassword)
       return (
         <PasswordForm
@@ -247,13 +247,14 @@ export const SettingsDialog = forwardRef<
               管理 2FA
             </button>
           </SettingsRow>
-          {role === 'admin' && (
-            <SettingsRow name="网易云账号" description="管理员扫码连接全站共用的网易云身份">
-              <button type="button" data-settings-netease onClick={() => setNeteaseOpen(true)}>
-                管理网易云账号
-              </button>
-            </SettingsRow>
-          )}
+          <SettingsRow
+            name="网易云账号"
+            description="扫码连接自己的网易云账号，同一网站账号可跨设备使用"
+          >
+            <button type="button" data-settings-netease onClick={() => setNeteaseOpen(true)}>
+              管理网易云账号
+            </button>
+          </SettingsRow>
           <SettingsRow name="退出当前登录" description="清除当前会话，停止播放并返回登录页">
             <button
               type="button"

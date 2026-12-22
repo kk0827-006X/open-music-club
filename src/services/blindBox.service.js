@@ -269,6 +269,7 @@ function createBlindBoxService({ database, neteaseService, random = Math.random,
     return [...locals.filter((track) => track.style === styleKey), ...cached];
   }
 
+  // 公共候选池只用游客身份刷新，不传入抽取者的用户 ID。播放时另按成员身份获取地址。
   // 只为本轮刷新获得的候选补封面，限制每次刷新最多一次详情调用。
   async function fillCovers(items) {
     const missing = items.filter((item) => !item.coverUrl);

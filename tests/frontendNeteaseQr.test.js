@@ -44,7 +44,7 @@ async function clock(h, run) {
     h.window.clearTimeout = nativeClear;
   }
 }
-it('只有管理员设置面板显示网易云账号入口，普通成员不加载管理请求', async () => {
+it('普通成员可管理自己的网易云账号，打开面板才请求个人状态', async () => {
   let calls = 0;
   await withReactHarness(
     async (h) => {
@@ -56,23 +56,23 @@ it('只有管理员设置面板显示网易云账号入口，普通成员不加�
       await render('user');
       await h.React.act(async () => ref.current.show());
       await h.click('[data-settings-category="account"]');
-      assert.equal(h.query('[data-settings-netease]'), null);
+      assert.ok(h.query('[data-settings-netease]'));
       assert.equal(calls, 0);
-      await render('admin');
       await h.click('[data-settings-netease]');
       assert.ok(h.query('[data-netease-account-panel]'));
       assert.equal(calls, 1);
       assert.match(h.document.body.textContent, /服务器加密保存/);
     },
     {
-      fetch: async () => {
+      fetch: async (url) => {
+        assert.equal(url, '/api/me/netease-session/status');
         calls++;
         return reply(account);
       },
     },
   );
 });
-it('扫码轮询串行等待确认再连接，不在浏览器保存Cookie，退出只更新全站网易云状态', async () => {
+it('扫码轮询串行等待确认再连接，不在浏览器保存Cookie，退出只更新个人网易云状态', async () => {
   const calls = [],
     states = ['waiting', 'confirming', 'connected'];
   let connected = false;
@@ -169,6 +169,7 @@ it('过期停止轮询；拒绝非PNG二维码、未知模式与非JSON代理原
     await import('../frontend/src/services/music/netease-session.ts');
   assert.throws(() => readNeteaseQr({ ...qr, qrImage: 'https://evil.test/qr' }));
   assert.throws(() => readNeteaseStatus({ ...account, mode: 'evil' }));
+  assert.throws(() => readNeteaseStatus({ ...account, mode: 'phone' }));
   await withReactHarness(
     async (h) =>
       clock(h, async (c) => {

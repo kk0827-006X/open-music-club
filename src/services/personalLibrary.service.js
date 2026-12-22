@@ -58,14 +58,14 @@ function unavailableTrack(reference) {
   };
 }
 
-function createPersonalLibraryService({ database, neteaseService }) {
+function createPersonalLibraryService({ database, neteaseService, userId }) {
   async function fetchNetease(ids) {
     const songs = new Map();
     for (let index = 0; index < ids.length; index += 100) {
       const batch = ids.slice(index, index + 100);
       let body;
       try {
-        body = await neteaseService.call('songDetail', { ids: batch.join(',') });
+        body = await neteaseService.call('songDetail', { ids: batch.join(',') }, userId);
       } catch {
         throw new SourceLookupError('网易云服务暂时不可用');
       }

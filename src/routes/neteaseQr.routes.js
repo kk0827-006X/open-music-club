@@ -1,7 +1,6 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const { requireLogin } = require('../middleware/requireLogin');
-const { requireAdmin } = require('../middleware/requireAdmin');
 const { findUserById } = require('../db/users');
 const { sessionIsValid } = require('../services/twoFactor.service');
 const { createNeteaseQrService } = require('../services/neteaseQr.service');
@@ -9,7 +8,7 @@ function createNeteaseQrRouter({ app, neteaseService, auth, createStore }) {
   const service = createNeteaseQrService({ database: app.locals.database, neteaseService, auth });
   app.locals.neteaseQr = service;
   const router = express.Router();
-  router.use(requireLogin, requireAdmin);
+  router.use(requireLogin);
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -50,17 +49,17 @@ function createNeteaseQrRouter({ app, neteaseService, auth, createStore }) {
   };
   router.get(
     '/status',
-    handle(() => service.status()),
+    handle((req) => service.status(req.user.id)),
   );
   router.post(
     '/qr',
     limiter('neteaseQrStart', 5, 900000),
-    handle((req, signal) => service.start(req.sessionID, signal)),
+    handle((req, signal) => service.start(req.user.id, req.sessionID, signal)),
   );
   const authorize = (req, signal) =>
     new Promise((resolve, reject) =>
       app.locals.sessionStore.get(req.sessionID, (error, session) => {
-        if (error) return reject(new Error('无法检查管理员会话'));
+        if (error) return reject(new Error('无法检查网站会话'));
         if (signal.aborted) return resolve(false);
         try {
           const user = session?.userId && findUserById(app.locals.database, session.userId);
@@ -68,29 +67,35 @@ function createNeteaseQrRouter({ app, neteaseService, auth, createStore }) {
             Boolean(
               user &&
               user.status === 'active' &&
-              user.role === 'admin' &&
+              user.id === req.user.id &&
               (!session.rememberUntil || session.rememberUntil > Date.now()) &&
               sessionIsValid({ app, session }, user),
             ),
           );
         } catch {
-          reject(new Error('无法检查管理员会话'));
+          reject(new Error('无法检查网站会话'));
         }
       }),
     );
   router.post(
     '/qr/check',
     handle((req, signal) =>
-      service.check(req.sessionID, req.body?.ticket, () => authorize(req, signal), signal),
+      service.check(
+        req.user.id,
+        req.sessionID,
+        req.body?.ticket,
+        () => authorize(req, signal),
+        signal,
+      ),
     ),
   );
   router.post(
     '/qr/cancel',
-    handle((req) => service.cancel(req.sessionID, req.body?.ticket)),
+    handle((req) => service.cancel(req.user.id, req.sessionID, req.body?.ticket)),
   );
   router.post(
     '/logout',
-    handle(() => service.logout()),
+    handle((req) => service.logout(req.user.id)),
   );
   return router;
 }

@@ -66,6 +66,7 @@ function createAccountClosureRouter({
     const failure = closeAccount.immediate(req, matches, code);
     if (failure) return sendSecurityError(res, ...failure);
 
+    req.app.locals.neteaseQr.forgetUser(req.user.id);
     if (postOfficeConfig) {
       flushAttachmentCleanup({ database, config: postOfficeConfig, logger });
     }

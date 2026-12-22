@@ -4,184 +4,163 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { createNeteaseAuthConfig } = require('../src/config/netease');
 const { createNeteaseService } = require('../src/services/netease.service');
-const auth = {
-  mode: 'phone',
-  phone: '13800000000',
-  password: 'isolated-only-secret',
-  countrycode: '86',
-};
-const cookieResponse = {
-  status: 200,
-  body: { code: 200, cookie: 'MUSIC_U=isolated-user-cookie' },
-  cookie: ['MUSIC_U=isolated-user-cookie; HttpOnly; Path=/', '__csrf=isolated-csrf; Path=/'],
-};
+const { createDatabase, initializeSchema } = require('../src/db/database');
+const { createNeteaseSessionStore } = require('../src/db/neteaseSession');
+const auth = { mode: 'qrcode', storage: 'memory' };
 
-it('配置缺省匿名；手机号模式完整校验且错误不回显输入，密码不做trim', () => {
-  assert.deepEqual(createNeteaseAuthConfig({}), { mode: 'anonymous' });
-  assert.deepEqual(
-    createNeteaseAuthConfig({
-      NETEASE_AUTH_MODE: 'phone',
-      NETEASE_PHONE: auth.phone,
-      NETEASE_PASSWORD: ' a # b ',
-    }),
-    { ...auth, password: ' a # b ' },
-  );
-  for (const env of [
-    { NETEASE_AUTH_MODE: 'invalid-secret' },
-    { NETEASE_AUTH_MODE: 'phone' },
-    { NETEASE_AUTH_MODE: 'phone', NETEASE_PHONE: 'invalid-secret' },
-    { NETEASE_AUTH_MODE: 'phone', NETEASE_PHONE: auth.phone, NETEASE_PASSWORD: 'bad-secret\n' },
-    {
-      NETEASE_AUTH_MODE: 'phone',
-      NETEASE_PHONE: auth.phone,
-      NETEASE_PASSWORD: auth.password,
-      NETEASE_COUNTRY_CODE: 'invalid-secret',
-    },
-  ]) {
+async function withAccounts(run, search) {
+  const db = createDatabase(':memory:');
+  initializeSchema(db);
+  const service = createNeteaseService({
+    auth,
+    runtimeCredentials: { anonymousToken: 'anonymous', deviceId: 'runtime-device' },
+    requestClient: async () => {},
+    modules: { search },
+  });
+  service.configureQrStore(createNeteaseSessionStore(db, auth));
+  try {
+    await run(service);
+  } finally {
+    await service.close();
+    db.close();
+  }
+}
+
+it('默认匿名，拒绝旧共享手机号模式且错误不回显输入', () => {
+  const secrets = { NETEASE_PHONE: '13800000000', NETEASE_PASSWORD: 'isolated-only-secret' };
+  assert.deepEqual(createNeteaseAuthConfig(secrets), { mode: 'anonymous' });
+  for (const mode of ['invalid-secret', 'phone']) {
     assert.throws(
-      () => createNeteaseAuthConfig(env),
+      () => createNeteaseAuthConfig({ ...secrets, NETEASE_AUTH_MODE: mode }),
       (error) => {
-        assert.doesNotMatch(error.message, /isolated-only|invalid-secret|bad-secret/);
+        assert.doesNotMatch(error.message, /13800000000|isolated-only|invalid-secret/);
         return true;
       },
     );
   }
 });
 
-it('全站并发请求只登录一次，密码只交给私有登录模块，MUSIC_U不混用匿名凭据或回传浏览器', async () => {
-  let logins = 0;
-  const requests = [],
-    client = async () => {};
-  const service = createNeteaseService({
-    auth,
-    runtimeCredentials: { anonymousToken: 'anonymous', deviceId: 'runtime-device' },
-    requestClient: client,
-    loginModule: async (parameters, received) => {
-      logins++;
-      assert.equal(received, client);
-      assert.equal(parameters.password, auth.password);
-      assert.equal(parameters.phone, auth.phone);
-      await new Promise((resolve) => setImmediate(resolve));
-      return cookieResponse;
-    },
-    modules: {
-      search: async (parameters) => {
-        requests.push(parameters);
-        return {
-          status: 200,
-          body: {
-            code: 200,
-            nested: { cookie: 'secret', MUSIC_U: 'secret', password: 'secret', songs: [] },
-          },
-        };
-      },
-    },
-  });
-  const responses = await Promise.all(
-    Array.from({ length: 12 }, () =>
-      service.call('search', { keywords: 'test', cookie: 'attacker-cookie' }),
-    ),
-  );
-  assert.equal(logins, 1);
-  assert.deepEqual(requests[0].cookie, {
-    deviceId: 'runtime-device',
-    MUSIC_U: 'isolated-user-cookie',
-    __csrf: 'isolated-csrf',
-  });
-  assert.equal(requests[0].password, undefined);
-  assert.deepEqual(responses[0], { code: 200, nested: { songs: [] } });
-  assert.equal(JSON.stringify(responses).includes('secret'), false);
-  await service.initialize();
-  assert.equal(logins, 1);
-  await service.close();
-  await assert.rejects(service.call('search', {}));
-});
-
-it('登录失败或验证码要求只尝试一次，不静默降级为匿名、不转发错误正文', async () => {
-  for (const response of [
-    { body: { code: 502, message: auth.password } },
-    { body: { code: 200 }, cookie: [] },
-    { body: { code: 200 }, cookie: ['MUSIC_U=; Max-Age=0'] },
-    { body: { code: 200 }, cookie: ['MUSIC_U=expired; Max-Age=0'] },
-  ]) {
-    let logins = 0,
-      calls = 0;
-    const service = createNeteaseService({
-      auth,
-      requestClient: async () => {},
-      loginModule: async () => {
-        logins++;
-        return response;
-      },
-      modules: {
-        search: async () => {
-          calls++;
-        },
-      },
-    });
-    for (let i = 0; i < 2; i++)
-      await assert.rejects(service.call('search', {}), (error) => {
-        assert.doesNotMatch(error.message, /isolated-only|cookie|手机号/);
-        return true;
+it('并发请求分别使用个人或游客身份，不接受客户端Cookie，不回传凭据', async () => {
+  const requests = [];
+  await withAccounts(
+    async (service) => {
+      service.acceptQrCookies(1, ['MUSIC_U=one; HttpOnly', '__csrf=csrf-one', 'MUSIC_A=unused']);
+      service.acceptQrCookies(2, ['MUSIC_U=two; HttpOnly']);
+      const responses = await Promise.all(
+        Array.from({ length: 12 }, (_, index) =>
+          service.call('search', { keywords: 'test', cookie: 'attacker-cookie' }, (index % 3) + 1),
+        ),
+      );
+      for (let i = 0; i < 12; i++) {
+        assert.deepEqual(requests[i].cookie, {
+          deviceId: 'runtime-device',
+          ...[{ MUSIC_U: 'one', __csrf: 'csrf-one' }, { MUSIC_U: 'two' }, { MUSIC_A: 'anonymous' }][
+            i % 3
+          ],
+        });
+        assert.equal(requests[i].password, undefined);
+        assert.deepEqual(responses[i], { code: 200, nested: { songs: [] } });
+      }
+      service.logoutQr(1);
+      assert.equal(service.accountStatus(1).connected, false);
+      assert.equal(service.accountStatus(2).connected, true);
+      await service.call('search', {});
+      assert.deepEqual(requests.at(-1).cookie, {
+        deviceId: 'runtime-device',
+        MUSIC_A: 'anonymous',
       });
-    assert.equal(logins, 1);
-    assert.equal(calls, 0);
-  }
+      await service.close();
+      await assert.rejects(service.call('search', {}, 2));
+    },
+    async (parameters) => {
+      requests.push(parameters);
+      await new Promise((resolve) => setImmediate(resolve));
+      return {
+        body: {
+          code: 200,
+          nested: { cookie: 'secret', MUSIC_U: 'secret', password: 'secret', songs: [] },
+        },
+      };
+    },
+  );
 });
 
-it('匿名模式不触发手机号登录；不向公网开放登录模块，运行时失败不尝试账号登录', async () => {
-  let logins = 0;
+it('空凭据和过期凭据均不能覆盖已有个人连接', async () => {
+  await withAccounts(async (service) => {
+    service.acceptQrCookies(1, ['MUSIC_U=original']);
+    for (const headers of [
+      [],
+      ['MUSIC_U=; Max-Age=0'],
+      ['MUSIC_U=expired; Max-Age=0'],
+      ['MUSIC_U=private-secret\n'],
+    ]) {
+      assert.throws(
+        () => service.acceptQrCookies(1, headers),
+        (error) => {
+          assert.doesNotMatch(error.message, /private-secret|cookie|手机号/);
+          return true;
+        },
+      );
+      assert.equal(service.accountStatus(1).connected, true);
+    }
+    assert.throws(() => service.acceptQrCookies(undefined, ['MUSIC_U=private-secret']));
+  });
+});
+
+it('匿名模式仅使用游客凭据，禁止公开登录模块，运行时失败不发起请求', async () => {
+  let calls = 0;
   const options = {
-    loginModule: async () => {
-      logins++;
-      return cookieResponse;
+    requestClient: async () => {
+      calls++;
     },
-    requestClient: async () => {},
     modules: {
       search: async (parameters) => ({ body: { code: 200, name: parameters.cookie.MUSIC_A } }),
     },
     runtimeCredentials: { anonymousToken: 'anon' },
   };
   const service = createNeteaseService(options);
-  assert.equal((await service.call('search', {})).name, 'anon');
-  await assert.rejects(service.call('login', {}), /白名单/);
+  assert.equal((await service.call('search', {}, 1)).name, 'anon');
+  for (const name of ['login', 'login_cellphone', 'login_qr_check', 'constructor'])
+    await assert.rejects(service.call(name, {}), /白名单/);
   await assert.rejects(
     createNeteaseService({
       ...options,
       auth,
       initializationError: new Error('private-secret'),
-    }).call('search', {}),
+    }).call('search', {}, 1),
   );
-  assert.equal(logins, 0);
+  assert.equal(calls, 0);
 });
 
-it('登录会话失效或风控后阻止后续请求，不自动再次登录', async () => {
-  for (const code of [301, 405, 460]) {
+it('失效只影响本人，过期可重试一次游客请求，风控不自动重试', async () => {
+  for (const code of [301, 405, 460, -462]) {
     for (const throws of [false, true]) {
-      let calls = 0,
-        logins = 0;
-      const service = createNeteaseService({
-        auth,
-        requestClient: async () => {},
-        loginModule: async () => {
-          logins++;
-          return cookieResponse;
+      const calls = [];
+      await withAccounts(
+        async (service) => {
+          service.acceptQrCookies(1, ['MUSIC_U=one']);
+          service.acceptQrCookies(2, ['MUSIC_U=two']);
+          const operation = service.call('search', {}, 1);
+          if (code === 301) assert.deepEqual(await operation, { code: 200 });
+          else
+            await assert.rejects(operation, (error) => {
+              assert.doesNotMatch(error.message, /private-secret/);
+              return true;
+            });
+          assert.deepEqual(calls, code === 301 ? ['one', 'anonymous'] : ['one']);
+          assert.equal(service.accountStatus(1).connected, false);
+          assert.equal(service.accountStatus(2).connected, true);
+          await service.call('search', {}, 1);
+          await service.call('search', {}, 2);
+          assert.deepEqual(calls.slice(-2), ['anonymous', 'two']);
         },
-        modules: {
-          search: async () => {
-            calls++;
-            if (throws) throw Object.assign(new Error('private-secret'), { code });
-            return { body: { code, message: 'private-secret' } };
-          },
+        async ({ cookie }) => {
+          calls.push(cookie.MUSIC_U || cookie.MUSIC_A);
+          if (cookie.MUSIC_U !== 'one') return { body: { code: 200 } };
+          if (throws) throw Object.assign(new Error('private-secret'), { code });
+          return { body: { code, message: 'private-secret' } };
         },
-      });
-      await assert.rejects(service.call('search', {}), (error) => {
-        assert.doesNotMatch(error.message, /private-secret/);
-        return true;
-      });
-      await assert.rejects(service.call('search', {}));
-      assert.equal(calls, 1);
-      assert.equal(logins, 1);
+      );
     }
   }
 });
@@ -216,27 +195,24 @@ it('私有请求线程不输出上游密码、Cookie或异常正文，固定超�
   assert.equal(output.stderr, '');
 });
 
-it('实际手机号模块只向私有请求客户端传递md5密码和weapi选项，不增加公开登录API', async () => {
-  const { createHash } = require('node:crypto');
+it('实际扫码模块不携带任一成员的凭据，不发起手机号登录', async () => {
   const calls = [];
   const service = createNeteaseService({
     auth,
     requestClient: async (uri, data, options) => {
-      calls.push({ uri, data, options });
-      return cookieResponse;
+      calls.push({ uri, options });
+      return { body: { code: 200 }, cookie: [] };
     },
-    modules: { search: async () => ({ body: { code: 200, songs: [] } }) },
   });
   await service.initialize();
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].uri, '/api/w/login/cellphone');
-  assert.equal(calls[0].data.password, createHash('md5').update(auth.password).digest('hex'));
-  assert.equal(calls[0].options.crypto, 'weapi');
-  assert.doesNotMatch(
-    JSON.stringify(await service.call('search', {})),
-    /isolated-user-cookie|isolated-only-secret/,
-  );
-  await assert.rejects(service.call('login_cellphone', {}), /白名单/);
+  assert.equal(calls.length, 0);
+  await service.requestQr('key');
+  await service.requestQr('check', 'isolated-key');
+  assert.equal(calls.length, 2);
+  for (const { uri, options } of calls) {
+    assert.doesNotMatch(uri, /cellphone/);
+    assert.equal(options.cookie.MUSIC_U, undefined);
+  }
   await service.close();
 });
 
@@ -257,4 +233,22 @@ it('关闭服务后异步续体不能调用模块或创建请求资源', async (
   await service.close();
   await assert.rejects(pending);
   assert.equal(calls, 0);
+});
+
+it('游客重试仍失败时不暴露上游错误，不循环重试', async () => {
+  const calls = [];
+  await withAccounts(
+    async (service) => {
+      service.acceptQrCookies(1, ['MUSIC_U=one']);
+      await assert.rejects(service.call('search', {}, 1), (error) => {
+        assert.doesNotMatch(error.message, /private-secret/);
+        return true;
+      });
+      assert.deepEqual(calls, ['one', 'anonymous']);
+    },
+    async ({ cookie }) => {
+      calls.push(cookie.MUSIC_U || cookie.MUSIC_A);
+      return { body: { code: 301, message: 'private-secret' } };
+    },
+  );
 });

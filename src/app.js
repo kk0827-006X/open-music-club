@@ -189,7 +189,7 @@ function createApp({
   app.use('/api/admin/applications', requireLogin, requireAdmin, createAdminApplicationsRouter());
   try {
     app.use(
-      '/api/admin/netease-session',
+      '/api/me/netease-session',
       createNeteaseQrRouter({
         app,
         neteaseService,
@@ -322,6 +322,7 @@ function createApp({
           '/api/fingerprint',
           '/api/footprint',
           '/api/me/friends',
+          '/api/me/netease-session',
           POST_OFFICE_PATH,
           '/api/me/blind-box',
           DANMAKU_PATH,

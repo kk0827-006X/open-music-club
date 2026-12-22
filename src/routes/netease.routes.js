@@ -59,7 +59,8 @@ function createNeteaseRouter(neteaseService) {
 
   async function callModule(res, moduleName, parameters, mapBody = (body) => body) {
     try {
-      const body = await neteaseService.call(moduleName, parameters);
+      res.set('Cache-Control', 'private, no-store');
+      const body = await neteaseService.call(moduleName, parameters, res.req.user.id);
       return res.status(200).json(mapBody(body));
     } catch (error) {
       return res.status(502).json({

@@ -8,7 +8,7 @@ const paths = {
 export type NeteaseSessionAction = keyof typeof paths;
 export interface NeteaseSessionStatus {
   enabled: boolean;
-  mode: 'anonymous' | 'phone' | 'qrcode';
+  mode: 'anonymous' | 'qrcode';
   connected: boolean;
   storage: 'encrypted' | 'memory';
   storageError: boolean;
@@ -54,7 +54,7 @@ export async function neteaseSessionRequest(
       }
       headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': token as string };
     }
-    const response = await fetch('/api/admin/netease-session' + paths[action], {
+    const response = await fetch('/api/me/netease-session' + paths[action], {
       method: action === 'status' ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -64,9 +64,9 @@ export async function neteaseSessionRequest(
     });
     if (!response.ok) {
       if ([401, 403].includes(response.status))
-        throw new Error('需要有效的管理员登录，请重新登录并完成两步验证');
+        throw new Error('网站登录或扫码会话已失效，请重新登录或生成二维码');
       if (response.status === 409)
-        throw new Error('其他管理员正在操作，或二维码已被替换，请重新生成');
+        throw new Error('你的其他设备正在扫码或二维码已被替换，请稍后重试');
       if (response.status === 410) throw new Error('二维码已过期，请重新生成');
       if (response.status === 429) throw new Error('操作过于频繁，请稍后再试');
       if (response.status === 503) throw new Error('服务器尚未启用扫码登录，请检查配置');
@@ -99,7 +99,7 @@ export async function neteaseSessionRequest(
 }
 export function readNeteaseStatus(data: Record<string, unknown>): NeteaseSessionStatus {
   if (
-    !['anonymous', 'phone', 'qrcode'].includes(String(data.mode)) ||
+    !['anonymous', 'qrcode'].includes(String(data.mode)) ||
     typeof data.connected !== 'boolean' ||
     typeof data.enabled !== 'boolean' ||
     !['encrypted', 'memory'].includes(String(data.storage)) ||

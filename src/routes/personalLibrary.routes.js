@@ -68,11 +68,12 @@ function toPlaylist(row) {
 
 function createPersonalLibraryRouter({ database, neteaseService }) {
   const router = express.Router();
-  const service = createPersonalLibraryService({ database, neteaseService });
+  const libraryFor = (req) =>
+    createPersonalLibraryService({ database, neteaseService, userId: req.user.id });
 
   router.get('/last-played', async (req, res) => {
     const reference = readLastPlayedTrack(database, req.user.id);
-    const [track] = reference ? await service.hydrate([reference]) : [];
+    const [track] = reference ? await libraryFor(req).hydrate([reference]) : [];
     res.set('Cache-Control', 'private, no-store');
     return res.json({ success: true, track: track?.playable ? track : null });
   });
@@ -97,7 +98,7 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
       const favoritesCount = database
         .prepare('SELECT COUNT(*) AS count FROM user_liked_tracks WHERE user_id = ?')
         .get(userId).count;
-      const [latest] = recent.length ? await service.hydrate(recent.slice(0, 1)) : [];
+      const [latest] = recent.length ? await libraryFor(req).hydrate(recent.slice(0, 1)) : [];
       return res.set('Cache-Control', 'private, no-store').json({
         success: true,
         favoritesCount,
@@ -110,7 +111,7 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
 
   router.get('/recent-played', async (req, res, next) => {
     try {
-      const tracks = await service.hydrate(readRecentPlayedTracks(database, req.user.id));
+      const tracks = await libraryFor(req).hydrate(readRecentPlayedTracks(database, req.user.id));
       return res.set('Cache-Control', 'private, no-store').json({ success: true, tracks });
     } catch (error) {
       return next(error);
@@ -119,7 +120,7 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
 
   router.get('/queue', async (req, res, next) => {
     try {
-      const tracks = await service.hydrate(playbackQueue.readQueue(database, req.user.id));
+      const tracks = await libraryFor(req).hydrate(playbackQueue.readQueue(database, req.user.id));
       res.set('Cache-Control', 'no-store');
       return res.json({ success: true, tracks });
     } catch (error) {
@@ -162,7 +163,7 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
     try {
       const rows = repository.listPlaylists(database, req.user.id, page.limit, page.offset);
       // 每页只解析首曲引用，沿用本地/网易云独立解析与批量去重，不读取完整歌单。
-      const tracks = await service.hydrate(
+      const tracks = await libraryFor(req).hydrate(
         rows
           .filter((row) => row.first_source)
           .map((row) => ({
@@ -198,7 +199,9 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
     const playlist = ownedPlaylist(req, res);
     if (!playlist) return undefined;
     try {
-      const tracks = await service.hydrate(repository.listPlaylistTracks(database, playlist.id));
+      const tracks = await libraryFor(req).hydrate(
+        repository.listPlaylistTracks(database, playlist.id),
+      );
       const liked = database.prepare(
         'SELECT 1 FROM user_liked_tracks WHERE user_id = ? AND source = ? AND source_id = ?',
       );
@@ -252,7 +255,7 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
       ) {
         return errorResponse(res, 409, '歌曲已在歌单中');
       }
-      if (!(await service.verifyReference(reference.source, reference.sourceId))) {
+      if (!(await libraryFor(req).verifyReference(reference.source, reference.sourceId))) {
         return errorResponse(res, 404, '歌曲不存在');
       }
       const entryId = repository.addPlaylistTrack(
@@ -316,7 +319,7 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
     const page = parsePage(req.query, Number.MAX_SAFE_INTEGER);
     if (!page) return errorResponse(res, 400, '分页参数无效');
     try {
-      const tracks = await service.hydrate(
+      const tracks = await libraryFor(req).hydrate(
         repository.listLikes(database, req.user.id, page.limit, page.offset),
       );
       return res.set('Cache-Control', 'private, no-store').json({ success: true, tracks });
@@ -335,7 +338,10 @@ function createPersonalLibraryRouter({ database, neteaseService }) {
         reference.source,
         reference.sourceId,
       );
-      if (!alreadyLiked && !(await service.verifyReference(reference.source, reference.sourceId))) {
+      if (
+        !alreadyLiked &&
+        !(await libraryFor(req).verifyReference(reference.source, reference.sourceId))
+      ) {
         return errorResponse(res, 404, '歌曲不存在');
       }
       repository.addLike(database, req.user.id, reference.source, reference.sourceId);
