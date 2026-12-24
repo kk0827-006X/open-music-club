@@ -28,7 +28,7 @@
 
 ## 环境与代码质量门禁
 
-- 按根目录 `.node-version` 的精确 Node.js 版本（当前 `26.13.0`）和根 `package.json` 的 `packageManager`（当前 `pnpm@12.3.4`）开发和验证。依赖安装用 `pnpm install --frozen-lockfile`，依赖变更只走 pnpm，禁止用 npm 或 Yarn 更新依赖或锁文件。
+- 按根目录 `.node-version` 的精确 Node.js 版本（当前 `26.13.0`）和根 `package.json` 的 `packageManager`（当前 `pnpm@12.10.0`）开发和验证。依赖安装用 `pnpm install --frozen-lockfile`，依赖变更只走 pnpm，禁止用 npm 或 Yarn 更新依赖或锁文件。
 - `.prettierrc.json` 定义格式。`pnpm format` 写入，`pnpm format:check` 只检查，两者使用 `scripts/format.cjs` 的固定跟踪文件清单。Markdown、第三方许可证、锁文件和子模块都在该清单之外。
 - `eslint.config.mjs` 配置前端 lint。`pnpm lint` 运行前端 ESLint 及分层、文件行数门禁。首次安装后运行 `pnpm hooks:install` 初始化 Husky 钩子。`.husky/pre-commit` 调用 `lint-staged --hide-unstaged`，格式化符合清单的暂存文件，对其中前端 TS/TSX 执行 ESLint，再检查文件行数、实际依赖图和 lint 约束。检查失败时修复后再提交。
 - `tests/frontendFileSize.test.js` 检查 `frontend/src/features/` 和 `frontend/src/app/` 的 TS/TSX 文件，普通上限 400 行，空行和注释计入。`tests/fixtures/frontend-file-size.json` 逐文件记录既有超限上限，记录须与实际行数一致，禁止新增例外或提高既有上限。CI 比较 PR 基线或推送前提交。超限文件缩短后同步下调记录，文件删除或达到 400 行时移除例外。新增或重构时按页面、展示组件、状态 hook 或纯业务逻辑拆分，保留输入、路由及生命周期行为。
