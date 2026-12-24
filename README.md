@@ -3,7 +3,7 @@
 [![业务合并检查](https://github.com/kk0827-006X/open-music-club/actions/workflows/acceptance.yml/badge.svg?branch=main)](https://github.com/kk0827-006X/open-music-club/actions/workflows/acceptance.yml)
 [![Node.js 26.13.0](https://img.shields.io/badge/Node.js-26.13.0-417E38)](.node-version)
 [![React 19](https://img.shields.io/badge/React-19-087EA4)](frontend/package.json)
-[![pnpm 12.3.4](https://img.shields.io/badge/pnpm-12.3.4-C26100)](package.json)
+[![pnpm 12.10.0](https://img.shields.io/badge/pnpm-12.10.0-C26100)](package.json)
 [![自有代码 MIT](https://img.shields.io/badge/License-MIT-555555)](#开源协议与基础开源项目)
 
 Open Music Club 是面向受控成员的音乐共享与播放网站。你可以在三维档案墙翻找专辑，和好友同步听歌，把一首歌寄成明信片，或把听歌足迹做成回忆卡片。
@@ -12,7 +12,20 @@ Open Music Club 是面向受控成员的音乐共享与播放网站。你可以�
 
 **项目预览**　克隆仓库后，用浏览器打开根目录的 [website.html](website.html)，即可查看音乐库、发现页和音乐足迹的界面截图，无需启动服务。
 
-[核心功能](#核心功能) · [快速开始](#快速开始) · [网易云账号配置](#网易云账号配置) · [项目目录](#项目目录) · [常用命令](#常用命令) · [测试与 CI](#测试与-ci) · [部署与安全](#部署与安全) · [文档索引](#文档) · [授权与致谢](#开源协议与基础开源项目)
+[下载桌面版](#下载桌面版) · [核心功能](#核心功能) · [快速开始](#快速开始) · [网易云账号配置](#网易云账号配置) · [项目目录](#项目目录) · [常用命令](#常用命令) · [测试与 CI](#测试与-ci) · [部署与安全](#部署与安全) · [文档索引](#文档) · [授权与致谢](#开源协议与基础开源项目)
+
+## 下载桌面版
+
+[桌面版 0.11.0 发布页](https://github.com/kk0827-006X/open-music-club/releases/tag/desktop-v0.11.0)提供以下安装包和 [SHA-256 校验文件](https://github.com/kk0827-006X/open-music-club/releases/download/desktop-v0.11.0/SHA256SUMS.txt)。
+
+| 系统 | 下载与安装 |
+| --- | --- |
+| Windows x64 | 下载 [EXE 安装包](https://github.com/kk0827-006X/open-music-club/releases/download/desktop-v0.11.0/Open-Music-Club-Setup-0.11.0-x64.exe)，运行安装向导，可自选安装目录。 |
+| macOS · Apple 芯片 | 下载 [DMG 磁盘映像](https://github.com/kk0827-006X/open-music-club/releases/download/desktop-v0.11.0/Open-Music-Club-0.11.0-arm64.dmg)，打开后把应用拖到“应用程序”。 |
+
+Windows 安装包未签名，Mac 版使用本地签名且未经 Apple 公证。系统可能显示安全提示或阻止打开。请从本仓库下载并[核对文件校验值](desktop/README.md#核对安装包)，校验不一致时请勿运行。
+
+客户端需要联网，默认连接 [webkk.xyz](https://webkk.xyz)，使用已有网站账号登录，无需在本机部署服务。关闭窗口后仍会在后台运行，可通过 Windows 托盘或 Mac 菜单栏控制播放或退出。快捷键和本地构建步骤见[桌面端说明](desktop/README.md)。
 
 ## 核心功能
 
@@ -63,7 +76,7 @@ Open Music Club 是面向受控成员的音乐共享与播放网站。你可以�
 
 - 后端使用 Node.js、Express 5、SQLite（better-sqlite3）和 Redis。网站账号使用邮箱、密码和 Session，支持 TOTP 两步验证、一次性恢复码和邮件找回密码。
 - 前端使用 TypeScript、React 19、React Router 和 Vite 7，三维场景与交互使用 Three.js、Motion 和 Radix Slider。
-- 开发和 CI 使用 [Node.js 26.13.0](.node-version) 和 [pnpm 12.3.4](package.json)。统一用 pnpm 管理依赖。
+- 开发和 CI 使用 [Node.js 26.13.0](.node-version) 和 [pnpm 12.10.0](package.json)。统一用 pnpm 管理依赖。
 
 ## 快速开始
 
@@ -172,6 +185,7 @@ NETEASE_SESSION_ENCRYPTION_KEY=替换为独立的32字节标准Base64密钥
 
 ```text
 open-music-club/
+├── desktop/              Electron 桌面客户端及打包配置
 ├── frontend/             React 前端及静态资源
 ├── src/                  Express 后端、路由、服务与数据库
 ├── vendor/api-enhanced/  网易云接口子模块

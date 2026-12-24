@@ -24,7 +24,12 @@ const {
 } = require('./security.cjs');
 const { DEFAULT_WINDOW_STATE, loadWindowState, saveWindowState } = require('./window-state.cjs');
 
-const config = resolveDesktopConfig();
+// 仅源码开发时识别本地参数，避免依赖特定终端的环境变量语法。
+const config = resolveDesktopConfig(
+  !app.isPackaged && process.argv.includes('--omc-local')
+    ? { OMC_DESKTOP_URL: 'http://127.0.0.1:5173' }
+    : process.env,
+);
 const assetsDir = path.join(__dirname, '..', 'assets');
 const offlineFilePath = path.join(__dirname, 'offline.html');
 const offlineFileUrl = pathToFileURL(offlineFilePath).href;
@@ -41,6 +46,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.setName(config.appName);
+// 与 NSIS 快捷方式的应用标识保持一致，避免任务栏重复分组。
+if (process.platform === 'win32') app.setAppUserModelId('xyz.webkk.openmusicclub');
 
 function getWindowStatePath() {
   return path.join(app.getPath('userData'), 'window-state.json');

@@ -1,0 +1,63 @@
+name: Windows 桌面端验收
+
+on:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-windows.yml']
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - name: 安装桌面端锁定依赖
+        run: pnpm install --frozen-lockfile
+      - name: 桌面端安全审计
+        run: pnpm audit --registry=https://registry.npmjs.org --audit-level=high
+      - name: 桌面端单元测试
+        run: pnpm test
+      - name: 构建 x64 安装包
+        run: pnpm run build:win --publish never
+      - name: 安装、启动、断网重连与卸载
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = Get-Item "dist/Open-Music-Club-Setup-$version-x64.exe"
+          $dir = Join-Path $env:RUNNER_TEMP 'OMC Desktop'
+          $install = Start-Process $setup.FullName -ArgumentList "/S /currentuser /D=$dir" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "安装失败 $($install.ExitCode)" }
+          $exe = Get-Item (Join-Path $dir 'Open Music Club.exe')
+          if ($exe.VersionInfo.ProductVersion -notlike "$version*") { throw '安装的客户端版本不正确' }
+          $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw '安装的客户端不是 x64' }
+          node test/packaged-smoke.mjs $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw '客户端启动验收失败' }
+          $remove = Start-Process (Join-Path $dir 'Uninstall Open Music Club.exe') -ArgumentList '/S' -PassThru -Wait
+          if ($remove.ExitCode -ne 0 -or (Test-Path $exe.FullName)) { throw '卸载失败' }
+          Get-FileHash $setup.FullName -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: desktop/dist/Open-Music-Club-Setup-*-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

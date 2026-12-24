@@ -8,11 +8,11 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
-    "dev:local": "OMC_DESKTOP_URL=http://127.0.0.1:5173 electron .",
+    "dev:local": "electron . --omc-local",
     "test": "node --test test/*.test.cjs",
     "build:icons": "node scripts/generate-icons.mjs",
     "build:mac": "electron-builder --mac dmg --config electron-builder.yml",
-    "build:win": "electron-builder --win nsis --config electron-builder.yml",
+    "build:win": "electron-builder --win nsis --x64 --config electron-builder.yml",
     "pack:dir": "electron-builder --dir --config electron-builder.yml"
   },
   "devDependencies": {
